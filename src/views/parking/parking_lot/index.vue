@@ -1,0 +1,482 @@
+<template>
+  <div class="app-container">
+    <Option :options="options" @search="handleSearch" @rest="handleRest" />
+
+    <DataTable
+      :table-data="parking_lotList"
+      :loading="loading"
+      :columns="tableColumns"
+      :total="total"
+      :current-page="queryParams.pageNum"
+      :page-size="queryParams.pageSize"
+      @selection-change="handleSelectionChange"
+      @edit="handleUpdate"
+      :dialog-form="form"
+      @delete="handleDelete"
+      @pagination="handlePagination"
+      @button-click="handleButtonClick"
+      :buttons="buttons"
+      :form-fields="formFields"
+      :form-rules="rules"
+      :options="options"
+      @dialog-save="handleDialogSave"
+      @dialog-cancel="handleDialogCancel"
+      :form-dialog-data="formDialogData"
+    >
+      <template slot="operations" slot-scope="{ row }">
+        <el-button
+          size="mini"
+          type="text"
+          @click="handleCheck(row)"
+          v-hasPermi="['parking:parking_lot:check']"
+        >查看</el-button>
+      </template>
+    </DataTable>
+  </div>
+</template>
+
+<script>
+import {
+  listParking_lot,
+  getParking_lot,
+  delParking_lot,
+  addParking_lot,
+  updateParking_lot,
+} from "@/api/parking/parking_lot";
+import Option from "../components/option.vue";
+import DataTable from "../components/dataTable.vue";
+
+export default {
+  name: "Parking_lot",
+  components: {
+    Option,
+    DataTable,
+  },
+  data() {
+    return {
+      options: [
+        {
+          value: "pType",
+          label: "停车场类型",
+          type: "select",
+          optionsValue: [
+            { label: "小区停车场", value: 1 },
+            { label: "商业停车场", value: 2 },
+            { label: "道路停车场", value: 3 },
+            { label: "单位停车场", value: 4 },
+          ],
+        },
+        {
+          value: "pPianquId",
+          label: "片区",
+          type: "select",
+          optionsValue: [
+            { label: "片区1", value: "1" },
+            { label: "片区2", value: "2" },
+            { label: "片区3", value: "3" },
+            { label: "片区4", value: "4" },
+            { label: "片区5", value: "5" },
+            { label: "片区6", value: "6" },
+          ],
+        },
+        {
+          value: "pJiequId",
+          label: "居民区/街区",
+          type: "select",
+          optionsValue: [
+            { label: "居民区/街区1", value: "1" },
+            { label: "居民区/街区2", value: "2" },
+            { label: "居民区/街区3", value: "3" },
+            { label: "居民区/街区4", value: "4" },
+            { label: "居民区/街区5", value: "5" },
+            { label: "居民区/街区6", value: "6" },
+          ],
+        },
+        {
+          value: "pXiaoquId",
+          label: "小区",
+          type: "select",
+          optionsValue: [
+            { label: "小区1", value: "1" },
+            { label: "小区2", value: "2" },
+            { label: "小区3", value: "3" },
+            { label: "小区4", value: "4" },
+            { label: "小区5", value: "5" },
+            { label: "小区6", value: "6" },
+          ],
+        },
+        {
+          value: "pWuyeFzr",
+          label: "停车场名称",
+          type: "input",
+        },
+      ],
+      // 表格列配置
+      tableColumns: [
+        { label: "序号", prop: "id", align: "center" },
+        { label: "停车场名称", prop: "pName", align: "center" },
+        { label: "停车场类型", prop: "pTypeName", align: "center" },
+        { label: "片区", prop: "pPianquName", align: "center" },
+        { label: "居民区/街区", prop: "pJiequName", align: "center" },
+        { label: "小区", prop: "pXiaoquName", align: "center" },
+        { label: "负责人联系方式", prop: "pFzrPhone", align: "center" },
+        { label: "联网车位数量", prop: "pSpaceCount", align: "center" },
+        { label: "监控数量", prop: "pMonitorCount", align: "center" },
+        { label: "地磁数量", prop: "pGeomagnetismCount", align: "center" },
+      ],
+      buttons: [
+        {
+          value: "add",
+          label: "新增",
+          icon: "el-icon-plus",
+          permission: ["parking:parking_lot:add"],
+        },
+        {
+          value: "import",
+          label: "导入",
+          icon: "el-icon-upload",
+          plain: true,
+          permission: ["parking:parking_lot:remove"],
+        },
+        {
+          value: "export",
+          label: "导出",
+          icon: "el-icon-download",
+          plain: true,
+          permission: ["parking:parking_lot:export"],
+        },
+      ],
+
+      // 遮罩层
+      loading: true,
+      // 选中数组
+      ids: [],
+      // 非单个禁用
+      single: true,
+      // 非多个禁用
+      multiple: true,
+      // 显示搜索条件
+      showSearch: true,
+      // 总条数
+      total: 0,
+      // 停车场管理表格数据
+      parking_lotList: [],
+      // 表单字段配置
+      formFields: [
+        {
+          label: "停车场名称",
+          prop: "pName",
+          type: "input",
+          placeholder: "请输入停车场名称",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "停车场类型",
+          prop: "pType",
+          type: "select",
+          placeholder: "请选择停车场类型",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "片区",
+          prop: "pPianquName",
+          type: "select",
+          placeholder: "请输入片区",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "居民区/街区",
+          prop: "pJiequName",
+          type: "select",
+          placeholder: "请输入居民区/街区",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "小区",
+          prop: "pXiaoquName",
+          type: "select",
+          placeholder: "请输入小区",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "经度",
+          prop: "pLongitude",
+          type: "input",
+          placeholder: " 请输入经度",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "纬度",
+          prop: "pLatitude",
+          type: "input",
+          placeholder: " 请输入纬度",
+          span: 12,
+          required: true,
+        },
+
+        {
+          label: "负责人联系方式",
+          prop: "pFzrPhone",
+          type: "phone",
+          placeholder: "请输入负责人联系方式",
+          span: 12,
+          required: true,
+        },
+        {
+          label: "车位数量",
+          prop: "pSpaceCount",
+          type: "input",
+          placeholder: "0",
+          disabled: true,
+          span: 12,
+        },
+        {
+          label: "小区地址",
+          prop: "pAddress",
+          type: "input",
+          placeholder: " ",
+          span: 12,
+          disabled: true,
+        },
+        {
+          label: "监控数量",
+          prop: "pMonitorCount",
+          type: "input",
+          placeholder: "0",
+          disabled: true,
+          span: 12,
+        },
+        {
+          label: "地磁数量",
+          prop: "pGeomagnetismCount",
+          type: "input",
+          placeholder: " 0",
+          disabled: true,
+          span: 12,
+        },
+        {
+          label: "联网车位数量",
+          prop: "pSpaceCount",
+          type: "input",
+          placeholder: "0",
+          disabled: true,
+          span: 12,
+        },
+      ],
+      // 查询参数
+      queryParams: {
+        pageNum: 1,
+        pageSize: 10,
+      },
+      // 表单参数
+      form: {},
+      // 表单校验
+      rules: {},
+      formDialogData: {
+        dialogVisible: false,
+        dialogMode: "add",
+        dialogTitle: "",
+      },
+    };
+  },
+  created() {
+    this.getList();
+  },
+  methods: {
+    /** 查询停车场管理列表 */
+    getList(data = {}) {
+      this.loading = true;
+      const params = {
+        pageNum: this.queryParams.pageNum,
+        pageSize: this.queryParams.pageSize,
+        ...data,
+      };
+      listParking_lot(params).then((response) => {
+        this.parking_lotList = response.rows;
+        this.total = response.total;
+        this.loading = false;
+      });
+    },
+    // 处理分页
+    handlePagination(data) {
+      this.queryParams.pageNum = data.page;
+      this.queryParams.pageSize = data.limit;
+      this.getList();
+    },
+
+    /** 处理 Option 组件的搜索事件 */
+    handleSearch(searchData) {
+      // 合并搜索条件到查询参数
+
+      console.log(searchData);
+
+      this.getList(searchData);
+    },
+    /** 处理 Option 组件的重置事件 */
+    handleRest() {
+      // 清空所有搜索条件
+      this.options.forEach((option) => {
+        this.queryParams[option.value] = undefined;
+      });
+      this.getList();
+    },
+    // 多选框选中数据
+    handleSelectionChange(selection) {
+      this.ids = selection.map((item) => item.id);
+      this.single = selection.length !== 1;
+      this.multiple = !selection.length;
+    },
+    /** 查看按钮操作 */
+    handleCheck(row) {
+      // 获取完整数据
+      const id = row.id || this.ids;
+      getParking_lot(id)
+        .then((response) => {
+          // 将数据绑定到 form 对象
+          this.form = { ...response.data };
+          // 打开对话框，设置为查看模式
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = "view";
+          this.formDialogData.dialogTitle = "查看停车场信息";
+        })
+        .catch(() => {
+          // 如果获取失败，使用表格行数据
+          this.form = { ...row };
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = "view";
+          this.formDialogData.dialogTitle = "查看停车场信息";
+        });
+    },
+    /** 新增按钮操作 - 由 dataTable 内部控制，这里保留用于其他逻辑 */
+    handleAdd() {
+      this.form = {};
+      this.formDialogData.dialogVisible = true;
+      this.formDialogData.dialogMode = "add";
+      this.formDialogData.dialogTitle = "添加停车场";
+    },
+    /** 修改按钮操作 */
+    handleUpdate(row) {
+      // 获取完整数据
+      const id = row.id || this.ids;
+      getParking_lot(id)
+        .then((response) => {
+          // 将数据绑定到 form 对象
+          this.form = { ...response.data };
+          // 打开对话框
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = "edit";
+          this.formDialogData.dialogTitle = "修改停车场管理";
+        })
+        .catch(() => {
+          // 如果获取失败，使用表格行数据
+          this.form = { ...row };
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = "edit";
+          this.formDialogData.dialogTitle = "修改停车场管理";
+        });
+    },
+    /** 提交按钮 - 由 dialog-save 事件触发 */
+    submitForm(formData) {
+      // formData 是从 FormDialog 组件传递过来的表单数据
+      const submitData = formData || this.form;
+      if (submitData.id != null) {
+        // 修改操作
+        updateParking_lot(submitData)
+          .then((response) => {
+            this.$modal.msgSuccess("修改成功");
+            this.formDialogData.dialogVisible = false;
+            this.getList();
+          })
+          .catch(() => {
+            this.$modal.msgError("修改失败");
+          });
+      } else {
+        // 新增操作
+        addParking_lot(submitData)
+          .then((response) => {
+            this.$modal.msgSuccess("新增成功");
+            this.formDialogData.dialogVisible = false;
+            this.getList();
+          })
+          .catch(() => {
+            this.$modal.msgError("新增失败");
+          });
+      }
+    },
+    /** 删除按钮操作 */
+    handleDelete(row) {
+      const ids = row.id;
+      const pName = row.pName;
+      this.$modal
+        .confirm('是否确认删除停车场"' + pName + '"的数据项？')
+        .then(() => {
+          return delParking_lot(ids);
+        })
+        .then(() => {
+          this.getList();
+          this.$modal.msgSuccess("删除成功");
+        })
+        .catch((error) => {
+          // 如果是取消操作，不显示错误
+          if (error !== "cancel") {
+            this.$modal.msgError("删除失败");
+            console.error("删除失败:", error);
+          }
+        });
+    },
+    /** 导出按钮操作 */
+    handleExport() {
+      this.download(
+        "parking/parking_lot/export",
+        {
+          ...this.queryParams,
+        },
+        `parking_lot_${new Date().getTime()}.xlsx`
+      );
+    },
+    /** 处理表格顶部按钮点击 */
+    handleButtonClick(button) {
+      console.log(button.value);
+      // 注意：新增(add)操作已由 dataTable 组件内部控制，这里只处理其他按钮
+      switch (button.value) {
+        case "add":
+          this.handleAdd();
+          break;
+        case "import":
+          // TODO: 实现导入功能
+          this.$modal.msgInfo("导入功能待实现");
+          break;
+        case "export":
+          this.handleExport();
+          break;
+        default:
+          // 触发自定义事件，供父组件处理其他按钮
+          this.$emit("custom-button-click", button);
+          break;
+      }
+    },
+    /** 处理对话框保存 */
+    handleDialogSave(formData) {
+      // 接收表单数据并调用提交方法
+      if (formData) {
+        this.submitForm(formData);
+      } else {
+        // 如果没有传递数据，使用 this.form
+        this.submitForm(this.form);
+      }
+      // 注意：对话框关闭应该在接口调用成功后，由 submitForm 处理
+    },
+    /** 处理对话框取消 */
+    handleDialogCancel() {
+      // 关闭对话框
+      this.formDialogData.dialogVisible = false;
+    },
+  },
+};
+</script>
