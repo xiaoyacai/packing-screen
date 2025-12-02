@@ -16,9 +16,7 @@
       :current-page="queryParams.pageNum"
       :page-size="queryParams.pageSize"
       @selection-change="handleSelectionChange"
-      @edit="handleUpdate"
       :dialog-form="form"
-      @delete="handleDelete"
       @pagination="handlePagination"
       @button-click="handleButtonClick"
       :buttons="buttons"
@@ -37,7 +35,7 @@
           size="mini"
           type="text"
           @click="handleCheck(row)"
-          v-hasPermi="['parking:parking_lot:check']"
+          v-hasPermi="['parking:parking_event:check']"
         >查看</el-button>
       </template>
       <!-- 序号列：使用表格自带 index（scope.$index 从 0 开始，+1 显示） -->
@@ -49,14 +47,10 @@
 <script>
 import {
   getXiaoquList,
-  getParking_lot,
-  delParking_lot,
-  addParking_lot,
-  updateParking_lot,
-  getPianquList,
   listAlarm_order,
-  exportParking_lot,
   getParking_lotList,
+  listParking_space,
+  getAlarm_orderById,
 } from '@/api/parking/parking_lot';
 import Option from '../components/option.vue';
 import DataTable from '../components/dataTable.vue';
@@ -70,9 +64,9 @@ export default {
   data() {
     return {
       permission: {
-        query: 'parking:parking_lot:query',
-        edit: 'parking:parking_lot:edit',
-        delete: 'parking:parking_lot:remove',
+        query: 'parking:parking_event:query',
+        edit: true,
+        delete: 'parking:parking_event:remove',
       },
       options: [
         {
@@ -96,19 +90,31 @@ export default {
         {
           value: 'deviceName',
           label: '设备名称',
-          type: 'select',
+          type: 'input',
           optionsValue: [],
         },
         {
           value: 'eventType',
           label: '告警类型',
           type: 'select',
-          optionsValue: [],
+          optionsValue: [
+            { label: '设备告警', value: '设备告警' },
+            { label: '视频遮挡', value: '视频遮挡' },
+            { label: '车辆驶入', value: '车辆驶入' },
+            { label: '车辆驶出', value: '车辆驶出' },
+            { label: '车辆停留', value: '车辆停留' },
+            { label: '车辆离开', value: '车辆离开' },
+            { label: '车辆进入', value: '车辆进入' },
+            { label: '车辆占用', value: '车辆占用' },
+            { label: '车辆未占用', value: '车辆未占用' },
+            { label: '车辆异常', value: '车辆异常' },
+            { label: '车辆异常', value: '车辆异常' },
+          ],
         },
         {
           value: 'eventId',
           label: '工单编号',
-          type: 'select',
+          type: 'input',
           optionsValue: [],
         },
         {
@@ -139,7 +145,7 @@ export default {
           label: '导出',
           icon: 'el-icon-download',
           plain: true,
-          permission: ['parking:parking_lot:export'],
+          permission: ['parking:parking_event:export'],
         },
       ],
 
@@ -160,115 +166,92 @@ export default {
       // 表单字段配置
       formFields: [
         {
-          label: '停车场名称',
-          prop: 'pName',
-          type: 'input',
-          placeholder: '请输入停车场名称',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '停车场类型',
-          prop: 'pTypeName',
-          type: 'select',
-          placeholder: '请选择停车场类型',
-          span: 12,
-          required: true,
-          optionsValue: [
-            { label: '小区停车场', value: 1 },
-            { label: '商业停车场', value: 2 },
-            { label: '道路停车场', value: 3 },
-            { label: '单位停车场', value: 4 },
-          ],
-        },
-        {
-          label: '片区',
-          prop: 'pPianquId',
-          type: 'select',
-          placeholder: '请选择片区',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '居民区/街区',
-          prop: 'pJiequId',
-          type: 'select',
-          placeholder: '请选择居民区/街区',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '小区',
-          prop: 'pXiaoquId',
-          type: 'select',
-          placeholder: '请输入小区',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '经度',
-          prop: 'pLongitude',
-          type: 'input',
-          placeholder: ' 请输入经度',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '纬度',
-          prop: 'pLatitude',
-          type: 'input',
-          placeholder: ' 请输入纬度',
-          span: 12,
-          required: true,
-        },
-
-        {
-          label: '负责人联系方式',
-          prop: 'pFzrPhone',
-          type: 'phone',
-          placeholder: '请输入负责人联系方式',
-          span: 12,
-          required: true,
-        },
-        {
-          label: '车位数量',
-          prop: 'pSpaceCount',
-          type: 'input',
-          placeholder: '0',
-          disabled: true,
-          span: 12,
-        },
-        {
-          label: '小区地址',
-          prop: 'pAddress',
+          label: '工单编号',
+          prop: 'eventId',
           type: 'input',
           placeholder: ' ',
           span: 12,
-          disabled: true,
+          required: true,
         },
         {
-          label: '监控数量',
-          prop: 'pMonitorCount',
+          label: '告警类型',
+          prop: 'eventType',
           type: 'input',
-          placeholder: '0',
-          disabled: true,
+          placeholder: ' ',
           span: 12,
+          required: true,
         },
         {
-          label: '地磁数量',
-          prop: 'pGeomagnetismCount',
-          type: 'input',
-          placeholder: ' 0',
-          disabled: true,
+          label: '告警时间',
+          prop: 'eventReportTime',
+          type: 'daterange',
+          placeholder: ' ',
           span: 12,
+          required: true,
         },
         {
-          label: '联网车位数量',
-          prop: 'pSpaceCount',
+          label: '设备名称',
+          prop: 'deviceName',
           type: 'input',
-          placeholder: '0',
-          disabled: true,
+          placeholder: ' ',
           span: 12,
+          required: true,
+        },
+        {
+          label: '小区名称',
+          prop: 'xiaoquName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '停车场名称',
+          prop: 'lotName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '车位编号',
+          prop: 'spaceCode',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '物业负责人',
+          prop: 'fzrName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '联系方式',
+          prop: 'fzrPhone',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '处置是否超时',
+          prop: 'timeLimit',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '工单状态',
+          prop: 'eventResults',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
         },
       ],
       // 查询参数
@@ -296,17 +279,17 @@ export default {
       console.log('parking', option);
 
       // 片区下拉：打开时动态获取
-      if ((option && option.value === 'pPianquId') || option.prop === 'pPianquId') {
+      if (option && option.value === 'xiaoquName') {
         // 可根据需要替换为实际根节点 id
-        getPianquList(100)
+        getXiaoquList()
           .then(res => {
-            const list = Array.isArray(res && res.data) ? res.data : [];
+            const list = Array.isArray(res && res.rows) ? res.rows : [];
             const mapped = list.map(item => ({
               label: item.deptName,
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
             this.options.forEach(option => {
-              if (option.value === 'pPianquId') {
+              if (option.value === 'xiaoquName') {
                 option.optionsValue = mapped;
               }
             });
@@ -318,27 +301,40 @@ export default {
     },
     // 接收子组件下拉变更，更新查询参数（如需即选即查可在此触发 getList）
     handleFieldChange({ key, value }) {
-      this.$set(this.queryParams, key, value);
-      if (key === 'pPianquId') {
-        getPianquList(value)
+      // 统一：对后端要求的字段进行值处理
+      // 需要传“名称”的字段：xiaoquName / lotName / spaceCode / eventType
+      // 需要传“值本身”的字段：eventId / eventReportTime
+      if (['xiaoquName', 'lotName', 'spaceCode', 'eventType'].includes(key)) {
+        // 尝试从参数中获取选中项（Option 组件已增强会传 selected），若无则回退 value
+        const selectedLabel =
+          arguments && arguments[0] && arguments[0].selected && arguments[0].selected.label;
+        this.$set(this.queryParams, key, selectedLabel != null ? selectedLabel : value);
+      } else {
+        this.$set(this.queryParams, key, value);
+      }
+
+      if (key === 'xiaoquName') {
+        console.log('key', key, 'value', value);
+        getParking_lotList(value)
           .then(res => {
-            const list = Array.isArray(res && res.data) ? res.data : [];
+            const list = Array.isArray(res && res.lots) ? res.lots : [];
             const mapped = list.map(item => ({
-              label: item.deptName,
+              label: item.pName,
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
             this.options.forEach(option => {
-              if (option.value === 'pJiequId') {
+              if (option.value === 'lotName') {
                 option.optionsValue = mapped;
               }
             });
           })
           .catch(() => {
-            this.$modal.msgError('获取街区失败');
+            this.$modal.msgError('获取停车场失败');
           });
       }
-      if (key === 'pJiequId') {
-        getPianquList(value)
+      if (key === 'lotName') {
+        console.log('车位', 'key', key, 'value', value);
+        listParking_space(value)
           .then(res => {
             const list = Array.isArray(res && res.data) ? res.data : [];
             const mapped = list.map(item => ({
@@ -346,7 +342,7 @@ export default {
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
             this.options.forEach(option => {
-              if (option.value === 'pXiaoquId') {
+              if (option.value === 'spaceCode') {
                 option.optionsValue = mapped;
               }
             });
@@ -401,9 +397,32 @@ export default {
 
     /** 处理 Option 组件的搜索事件 */
     handleSearch(searchData) {
-      // 合并搜索条件到查询参数
-
-      this.getList(searchData);
+      // 仅向后端传递指定字段，并将 eventReportTime 拆分为 startTime / endTime
+      const keys = ['xiaoquName', 'lotName', 'spaceCode', 'eventType', 'eventId'];
+      const params = {};
+      keys.forEach(k => {
+        const v = this.queryParams[k];
+        if (v !== undefined && v !== null && v !== '') {
+          params[k] = v;
+        }
+      });
+      // 处理时间范围：option.vue 已设置 value-format 为 'yyyy-MM-dd HH:mm:ss'
+      const range = this.queryParams.eventReportTime || (searchData && searchData.eventReportTime);
+      if (Array.isArray(range) && range.length === 2) {
+        params.startTime = range[0];
+        params.endTime = range[1];
+      } else if (typeof range === 'string' && range) {
+        // 兼容字符串形式（如 'start 至 end' 或 'start - end'）
+        const parts = range
+          .split(/至|-|~|,| to /)
+          .map(s => s && s.trim())
+          .filter(Boolean);
+        if (parts.length >= 2) {
+          params.startTime = parts[0];
+          params.endTime = parts[1];
+        }
+      }
+      this.getList(params);
     },
     /** 处理 Option 组件的重置事件 */
     handleRest() {
@@ -411,6 +430,9 @@ export default {
       this.options.forEach(option => {
         this.queryParams[option.value] = undefined;
       });
+      // 同时清空拆分后的时间字段
+      this.queryParams.startTime = undefined;
+      this.queryParams.endTime = undefined;
       this.getList();
     },
     // 多选框选中数据
@@ -421,119 +443,25 @@ export default {
     },
     /** 查看按钮操作 */
     handleCheck(row) {
+      console.log('row', row);
+
       // 获取完整数据
-      const id = row.id || this.ids;
-      getParking_lot(id)
+      const id = row.eventId || this.ids;
+      getAlarm_orderById(id)
         .then(response => {
           // 将数据绑定到 form 对象
           this.form = { ...response.data };
           // 打开对话框，设置为查看模式
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
-          this.formDialogData.dialogTitle = '查看停车场信息';
+          this.formDialogData.dialogTitle = '查看告警工单信息';
         })
         .catch(() => {
           // 如果获取失败，使用表格行数据
           this.form = { ...row };
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
-          this.formDialogData.dialogTitle = '查看停车场信息';
-        });
-    },
-    /** 新增按钮操作 - 由 dataTable 内部控制，这里保留用于其他逻辑 */
-    handleAdd() {
-      this.form = {};
-      this.formDialogData.dialogVisible = true;
-      this.formDialogData.dialogMode = 'add';
-      this.formDialogData.dialogTitle = '添加停车场';
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      // 获取完整数据
-      const id = row.id || this.ids;
-      getParking_lot(id)
-        .then(response => {
-          // 将数据绑定到 form 对象
-          this.form = { ...response.data };
-          // 打开对话框
-          this.formDialogData.dialogVisible = true;
-          this.formDialogData.dialogMode = 'edit';
-          this.formDialogData.dialogTitle = '修改停车场管理';
-        })
-        .catch(() => {
-          // 如果获取失败，使用表格行数据
-          this.form = { ...row };
-          this.formDialogData.dialogVisible = true;
-          this.formDialogData.dialogMode = 'edit';
-          this.formDialogData.dialogTitle = '修改停车场管理';
-        });
-    },
-    /** 提交按钮 - 由 dialog-save 事件触发 */
-    submitForm(formData) {
-      // formData 是从 FormDialog 组件传递过来的表单数据
-      const submitData = formData || this.form;
-      switch (submitData.pTypeName) {
-        case 1:
-          submitData.pType = 1;
-          submitData.pTypeName = '小区停车场';
-          break;
-        case 2:
-          submitData.pType = 2;
-          submitData.pTypeName = '商业停车场';
-          break;
-        case 3:
-          submitData.pType = 3;
-          submitData.pTypeName = '道路停车场';
-          break;
-        case 4:
-          submitData.pType = 4;
-          submitData.pTypeName = '单位停车场';
-          break;
-      }
-
-      if (submitData.id != null) {
-        // 修改操作
-        updateParking_lot(submitData)
-          .then(response => {
-            this.$modal.msgSuccess('修改成功');
-            this.formDialogData.dialogVisible = false;
-            this.getList();
-          })
-          .catch(() => {
-            this.$modal.msgError('修改失败');
-          });
-      } else {
-        // 新增操作
-        addParking_lot(submitData)
-          .then(response => {
-            this.$modal.msgSuccess('新增成功');
-            this.formDialogData.dialogVisible = false;
-            this.getList();
-          })
-          .catch(() => {
-            this.$modal.msgError('新增失败');
-          });
-      }
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id;
-      const pName = row.pName;
-      this.$modal
-        .confirm('是否确认删除停车场"' + pName + '"的数据项？')
-        .then(() => {
-          return delParking_lot(ids);
-        })
-        .then(() => {
-          this.getList();
-          this.$modal.msgSuccess('删除成功');
-        })
-        .catch(error => {
-          // 如果是取消操作，不显示错误
-          if (error !== 'cancel') {
-            this.$modal.msgError('删除失败');
-            console.error('删除失败:', error);
-          }
+          this.formDialogData.dialogTitle = '查看告警工单信息';
         });
     },
     /** 导出按钮操作 */
@@ -551,12 +479,6 @@ export default {
       console.log(button.value);
       // 注意：新增(add)操作已由 dataTable 组件内部控制，这里只处理其他按钮
       switch (button.value) {
-        case 'add':
-          this.handleAdd();
-          break;
-        case 'import':
-          this.$modal.msgInfo('导入功能待实现');
-          break;
         case 'export':
           this.handleExport();
           break;

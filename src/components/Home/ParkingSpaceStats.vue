@@ -16,12 +16,21 @@
 
 <script>
 export default {
-  name: "ParkingSpaceStats",
+  name: 'ParkingSpaceStats',
+  props: {
+    stats: {
+      type: Object,
+      default: () => ({
+        inFieldCarCount: 0,
+        occupiedSpaceCount: 0,
+        tightIndex: 0,
+        occupyRate: 0,
+      }),
+    },
+  },
   data() {
-    // 导入图片资源 - Vue 2 方式
-    const getImageUrl = (name) => {
+    const getImageUrl = name => {
       try {
-        // Vue 2 中使用 require
         return require(`@/assets/icon_slices/${name}`);
       } catch (error) {
         console.warn(`图片 ${name} 加载失败:`, error);
@@ -30,42 +39,85 @@ export default {
     };
 
     return {
-      statsData: [
+      cardMeta: [
         {
-          icon: getImageUrl("living.png"),
+          icon: getImageUrl('living.png'),
           fallbackIcon: null,
-          iconClass: "",
-          value: "1,014",
-          label: "在场车辆数",
+          iconClass: '',
+          key: 'inFieldCarCount',
+          label: '在场车辆数',
+          format: 'number',
         },
         {
-          icon: getImageUrl("parking.png"),
+          icon: getImageUrl('parking.png'),
           fallbackIcon: null,
-          iconClass: "",
-          value: "491",
-          label: "泊车位占用数",
+          iconClass: '',
+          key: 'occupiedSpaceCount',
+          label: '泊车位占用数',
+          format: 'number',
         },
         {
-          icon: getImageUrl("nervous.png"),
+          icon: getImageUrl('nervous.png'),
           fallbackIcon: null,
-          iconClass: "trend-up",
-          value: "206.5%",
-          label: "车位紧张指数",
+          iconClass: 'trend-up',
+          key: 'tightIndex',
+          label: '车位紧张指数',
+          format: 'percent',
         },
         {
-          icon: getImageUrl("Occupancy.png"),
+          icon: getImageUrl('Occupancy.png'),
           fallbackIcon: null,
-          iconClass: "",
-          value: "100%",
-          label: "车位占用率",
+          iconClass: '',
+          key: 'occupyRate',
+          label: '车位占用率',
+          format: 'percent',
         },
       ],
     };
   },
+  computed: {
+    statsData() {
+      const source = this.stats || {};
+      return this.cardMeta.map(item => {
+        const raw = source[item.key];
+        const value =
+          item.format === 'percent'
+            ? this.formatPercent(raw)
+            : item.format === 'number'
+            ? this.formatNumber(raw)
+            : raw != null
+            ? raw
+            : '--';
+        return {
+          icon: item.icon,
+          fallbackIcon: item.fallbackIcon,
+          iconClass: item.iconClass,
+          label: item.label,
+          value,
+        };
+      });
+    },
+  },
   methods: {
     handleImageError(event) {
-      console.warn("图片加载失败:", event.target.src);
+      console.warn('图片加载失败:', event.target.src);
       // 可以在这里添加错误处理逻辑
+    },
+    formatNumber(value) {
+      if (value == null || value === '') return '--';
+      const number = Number(value);
+      if (Number.isNaN(number)) return String(value);
+      return number.toLocaleString('zh-CN');
+    },
+    formatPercent(value) {
+      if (value == null || value === '') return '--';
+      const number = Number(value);
+      if (Number.isNaN(number)) return String(value);
+      // 如果已经是百分比（大于 1 被认为是百分率，0-1 认为是比例）
+      if (number > 1) {
+        return `${number.toFixed(1)}%`;
+      }
+      return `${(number * 100).toFixed(1)}%`;
     },
   },
 };
@@ -74,46 +126,45 @@ export default {
 <style scoped>
 .parking-space-stats {
   background: white;
-  border-radius: 8px;
-  padding: 18px 15px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  height: 100%;
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 18px rgba(15, 34, 58, 0.06);
+  min-height: 240px;
   display: flex;
   flex-direction: column;
-  height: 260px;
 }
 
 .stats-title {
   font-size: 18px;
   font-weight: bold;
   color: #1f2937;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   flex-shrink: 0;
 }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 12px;
   flex: 1;
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  padding: 15px;
-  background: #f8fafc;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  padding: 12px 14px;
+  background: #f9fbff;
+  border-radius: 10px;
+  border: 1px solid #e5ecfb;
   transition: all 0.3s ease;
 }
 img {
-  width: 50px;
+  width: 36px;
   object-fit: contain;
-  margin-right: 20px;
+  margin-right: 18px;
 }
 .stat-card:hover {
-  background: #f1f5f9;
+  background: #f1f6ff;
   border-color: #3b82f6;
   transform: translateY(-2px);
 }
@@ -134,15 +185,24 @@ img {
 }
 
 .stat-value {
-  font-weight: 400;
-  font-size: 24px;
-  color: #333333;
-  margin-bottom: 9px;
+  font-weight: 500;
+  font-size: 22px;
+  color: #111827;
+  margin-bottom: 8px;
 }
 
 .stat-label {
   font-weight: 400;
-  font-size: 14px;
-  color: #666666;
+  font-size: 12px;
+  color: #6b7280;
+}
+@media (max-width: 1440px) {
+  .parking-space-stats {
+    height: 220px;
+  }
+
+  .stat-card {
+    height: 70px;
+  }
 }
 </style>

@@ -38,7 +38,7 @@
           size="mini"
           type="text"
           @click="handleCheck(row)"
-          v-hasPermi="['parking:parking_lot:check']"
+          v-hasPermi="['parking:parking_space:query']"
         >查看</el-button>
       </template>
       <!-- 自定义列：关联相机ID 渲染为可点击链接 -->
@@ -61,7 +61,6 @@ import {
   addParking_space,
   updateParking_space,
   getPianquList,
-  getParking_lotList,
   getParking_spaceList,
   listParking_lot,
 } from '@/api/parking/parking_lot';
@@ -705,13 +704,7 @@ export default {
     },
     /** 导出按钮操作 */
     handleExport() {
-      this.download(
-        'parking/parking_space/export',
-        {
-          ...this.queryParams,
-        },
-        `车位管理.xlsx`
-      );
+      this.download('parking/parking_space/export', {}, `车位管理.xlsx`);
     },
     /** 处理表格顶部按钮点击 */
     handleButtonClick(button) {

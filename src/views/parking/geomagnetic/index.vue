@@ -1,0 +1,462 @@
+<template>
+  <div class="app-container">
+    <Option
+      :options="options"
+      @search="handleSearch"
+      @rest="handleRest"
+      @select-open="handleSelectOpen"
+      @field-change="handleFieldChange"
+      :permission="permission"
+    />
+    <DataTable
+      :table-data="parking_lotList"
+      :loading="loading"
+      :columns="tableColumns"
+      :total="total"
+      :current-page="queryParams.pageNum"
+      :page-size="queryParams.pageSize"
+      @selection-change="handleSelectionChange"
+      :dialog-form="form"
+      @pagination="handlePagination"
+      @button-click="handleButtonClick"
+      :buttons="buttons"
+      :form-fields="formFields"
+      :form-rules="rules"
+      :options="options"
+      @dialog-save="handleDialogSave"
+      @dialog-cancel="handleDialogCancel"
+      :form-dialog-data="formDialogData"
+      :permission="permission"
+      @select-open="handleSelectOpen"
+      @field-change="handleFieldChange"
+    >
+      <template slot="operations" slot-scope="{ row }">
+        <el-button
+          size="mini"
+          type="text"
+          @click="handleCheck(row)"
+          v-hasPermi="['parking:parking_geomagnetism:check']"
+        >查看</el-button>
+      </template>
+      <!-- 序号列：使用表格自带 index（scope.$index 从 0 开始，+1 显示） -->
+      <template slot="column-_index" slot-scope="{ index }">{{ index + 1 }}</template>
+    </DataTable>
+  </div>
+</template>
+
+<script>
+import { getPianquList, getAlarm_orderById, listGeomagnetic } from '@/api/parking/parking_lot';
+import Option from '../components/option.vue';
+import DataTable from '../components/dataTable.vue';
+
+export default {
+  name: 'geomagnetic',
+  components: {
+    Option,
+    DataTable,
+  },
+  data() {
+    return {
+      permission: {
+        query: 'parking:parking_geomagnetism:query',
+        edit: true,
+        delete: 'parking:parking_geomagnetism:remove',
+        add: 'parking:parking_geomagnetism:add',
+      },
+      options: [
+        {
+          value: 'lotType',
+          label: '停车场类型',
+          type: 'select',
+          optionsValue: [
+            {
+              label: '小区停车场',
+              value: '1',
+            },
+            {
+              label: '商业停车场',
+              value: '2',
+            },
+            {
+              label: '道路停车场',
+              value: '3',
+            },
+            {
+              label: '单位停车场',
+              value: '4',
+            },
+          ],
+        },
+        {
+          value: 'pianquName',
+          label: '片区',
+          type: 'select',
+          optionsValue: [],
+        },
+        {
+          value: 'jiequName',
+          label: '居民区/街区',
+          type: 'select',
+          optionsValue: [],
+        },
+        {
+          value: 'xiaoquName',
+          label: '小区',
+          type: 'select',
+          optionsValue: [],
+        },
+        {
+          value: 'spaceId',
+          label: '车位编号',
+          type: 'input',
+          optionsValue: [],
+        },
+        {
+          value: 'gName',
+          label: '设备名称',
+          type: 'input',
+          optionsValue: [],
+        },
+      ],
+      // 表格列配置
+      tableColumns: [
+        { label: '序号', prop: '_index', align: 'center', width: 60 },
+        { label: '设备类型', prop: 'gType', align: 'center' },
+        { label: '设备名称', prop: 'gName', align: 'center' },
+        { label: '片区', prop: 'pianquName', align: 'center' },
+        { label: '居民区/街区', prop: 'jiequName', align: 'center' },
+        { label: '小区', prop: 'xiaoquName', align: 'center' },
+        { label: '停车场名称', prop: 'lotName', align: 'center' },
+        { label: '停车场类型', prop: 'lotType', align: 'center' },
+        { label: '关联车位', prop: 'spaceName', align: 'center' },
+        { label: '运行状态', prop: 'gStatus', align: 'center' },
+        { label: '最近上报时间', prop: 'gReportTime', align: 'center' },
+        { label: '经度', prop: 'gLongitude', align: 'center' },
+        { label: '纬度', prop: 'gLatitude', align: 'center' },
+      ],
+      buttons: [
+        {
+          value: 'import',
+          label: '导入',
+          icon: 'el-icon-upload',
+          plain: true,
+          permission: ['parking:parking_geomagnetism:import'],
+        },
+        {
+          value: 'export',
+          label: '导出',
+          icon: 'el-icon-download',
+          plain: true,
+          permission: ['parking:parking_geomagnetism:export'],
+        },
+      ],
+
+      // 遮罩层
+      loading: true,
+      // 选中数组
+      ids: [],
+      // 非单个禁用
+      single: true,
+      // 非多个禁用
+      multiple: true,
+      // 显示搜索条件
+      showSearch: true,
+      // 总条数
+      total: 0,
+      // 停车场管理表格数据
+      parking_lotList: [],
+      // 表单字段配置
+      formFields: [
+        {
+          label: '设备类型',
+          prop: 'gType',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '设备名称',
+          prop: 'gName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '设备编号',
+          prop: 'gCode',
+          type: 'daterange',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '运行状态',
+          prop: 'gStatus',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '经度',
+          prop: 'gLongitude',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '纬度',
+          prop: 'gLatitude',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '最近上报时间',
+          prop: 'gReportTime',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '停车场名称',
+          prop: 'lotName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '停车场类型',
+          prop: 'lotType',
+          type: 'lotId',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '片区',
+          prop: 'pianquName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+        {
+          label: '居民区/街区',
+          prop: 'jiequName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+        },
+      ],
+      // 查询参数
+      queryParams: {
+        pageNum: 1,
+        pageSize: 10,
+      },
+      // 表单参数
+      form: {},
+      // 表单校验
+      rules: {},
+      formDialogData: {
+        dialogVisible: false,
+        dialogMode: 'add',
+        dialogTitle: '',
+      },
+    };
+  },
+  created() {
+    this.getList();
+  },
+  methods: {
+    // 下拉展开时按需加载远程选项
+
+    handleSelectOpen(option) {
+      // 片区下拉：打开时动态获取
+      if (option && option.value === 'pianquName') {
+        // 可根据需要替换为实际根节点 id
+        getPianquList(100)
+          .then(res => {
+            const list = Array.isArray(res && res.data) ? res.data : [];
+            const mapped = list.map(item => ({
+              label: item.deptName,
+              value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
+            }));
+            this.options.forEach(option => {
+              if (option.value === 'pianquName') {
+                option.optionsValue = mapped;
+              }
+            });
+          })
+          .catch(() => {
+            this.$modal.msgError('获取片区失败');
+          });
+      }
+    },
+    // 接收子组件下拉变更，更新查询参数（如需即选即查可在此触发 getList）
+
+    handleFieldChange({ key, value }) {
+      this.$set(this.queryParams, key, value);
+      if (key === 'pianquName') {
+        getPianquList(value)
+          .then(res => {
+            const list = Array.isArray(res && res.data) ? res.data : [];
+            const mapped = list.map(item => ({
+              label: item.deptName,
+              value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
+            }));
+            this.options.forEach(option => {
+              if (option.value === 'jiequName') {
+                option.optionsValue = mapped;
+              }
+            });
+          })
+          .catch(() => {
+            this.$modal.msgError('获取街区失败');
+          });
+      }
+      if (key === 'jiequName') {
+        getPianquList(value)
+          .then(res => {
+            const list = Array.isArray(res && res.data) ? res.data : [];
+            const mapped = list.map(item => ({
+              label: item.deptName,
+              value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
+            }));
+            this.options.forEach(option => {
+              if (option.value === 'xiaoquName') {
+                option.optionsValue = mapped;
+              }
+            });
+          })
+          .catch(() => {
+            this.$modal.msgError('获取小区失败');
+          });
+      }
+    },
+
+    /** 查询停车场管理列表 */
+    getList(data = {}) {
+      this.loading = true;
+      const params = {
+        pageNum: this.queryParams.pageNum,
+        pageSize: this.queryParams.pageSize,
+        ...data,
+      };
+      listGeomagnetic(params).then(response => {
+        // 根据 lotId 生成 lotType（1-4）与 gStatus 文案
+        const typeMap = { 1: '小区停车场', 2: '商业停车场', 3: '道路停车场', 4: '单位停车场' };
+        const statusMap = { 1: '运行', 2: '停止' };
+        const rows = Array.isArray(response.rows) ? response.rows : [];
+        this.parking_lotList = rows.map(item => ({
+          ...item,
+          lotType: typeMap[item.lotId] || item.lotType || '',
+          gStatus: statusMap[item.gStatus] != null ? statusMap[item.gStatus] : item.gStatus,
+        }));
+        this.total = response.total;
+        this.loading = false;
+      });
+    },
+    // 处理分页
+    handlePagination(data) {
+      this.queryParams.pageNum = data.page;
+      this.queryParams.pageSize = data.limit;
+      this.getList();
+    },
+
+    /** 处理 Option 组件的搜索事件 */
+    handleSearch(searchData) {
+      // 合并搜索条件到查询参数
+      const { lotType, pianquName, jiequName, xiaoquName, ...rest } = searchData || {};
+      const mapped = {
+        ...rest, // 包含 gName、spaceId 等
+        ...(lotType !== undefined && lotType !== ''
+          ? { lotId: typeof lotType === 'string' ? Number(lotType) : lotType }
+          : {}),
+        ...(pianquName !== undefined && pianquName !== '' ? { pianquId: pianquName } : {}),
+        ...(jiequName !== undefined && jiequName !== '' ? { jiequId: jiequName } : {}),
+        ...(xiaoquName !== undefined && xiaoquName !== '' ? { xiaoquId: xiaoquName } : {}),
+      };
+      this.getList(mapped);
+    },
+    /** 处理 Option 组件的重置事件 */
+    handleRest() {
+      // 清空所有搜索条件
+      this.options.forEach(option => {
+        this.queryParams[option.value] = undefined;
+      });
+      this.getList();
+    },
+    // 多选框选中数据
+    handleSelectionChange(selection) {
+      this.ids = selection.map(item => item.id);
+      this.single = selection.length !== 1;
+      this.multiple = !selection.length;
+    },
+    /** 查看按钮操作 */
+    handleCheck(row) {
+      console.log('row', row);
+
+      // 获取完整数据
+      const id = row.eventId || this.ids;
+      getAlarm_orderById(id)
+        .then(response => {
+          // 将数据绑定到 form 对象
+          this.form = { ...response.data };
+          // 打开对话框，设置为查看模式
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = 'view';
+          this.formDialogData.dialogTitle = '查看告警工单信息';
+        })
+        .catch(() => {
+          // 如果获取失败，使用表格行数据
+          this.form = { ...row };
+          this.formDialogData.dialogVisible = true;
+          this.formDialogData.dialogMode = 'view';
+          this.formDialogData.dialogTitle = '查看告警工单信息';
+        });
+    },
+    /** 导出按钮操作 */
+    handleExport() {
+      this.download('parking/parking_geomagnetism/export', {}, `地磁设备xlsx`);
+    },
+    /** 处理表格顶部按钮点击 */
+    handleButtonClick(button) {
+      console.log(button.value);
+      // 注意：新增(add)操作已由 dataTable 组件内部控制，这里只处理其他按钮
+      switch (button.value) {
+        case 'export':
+          this.handleExport();
+          break;
+        default:
+          // 触发自定义事件，供父组件处理其他按钮
+          this.$emit('custom-button-click', button);
+          break;
+      }
+    },
+    /** 处理对话框保存 */
+    handleDialogSave(formData) {
+      // 接收表单数据并调用提交方法
+      if (formData) {
+        this.submitForm(formData);
+      } else {
+        // 如果没有传递数据，使用 this.form
+        this.submitForm(this.form);
+      }
+      // 注意：对话框关闭应该在接口调用成功后，由 submitForm 处理
+    },
+    /** 处理对话框取消 */
+    handleDialogCancel() {
+      // 关闭对话框
+      this.formDialogData.dialogVisible = false;
+    },
+  },
+};
+</script>

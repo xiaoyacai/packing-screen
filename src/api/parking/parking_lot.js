@@ -105,9 +105,16 @@ export function delParking_space(id) {
 //查询告警工单
 export function listAlarm_order(query) {
   return request({
-    url: "parking/parking_event/list",
+    url: "/parking/parking_event/list",
     method: "get",
     params: query,
+  });
+}
+//根据id查询告警工单详情
+export function getAlarm_orderById(id) {
+  return request({
+    url: "/parking/parking_event/" + id,
+    method: "get",
   });
 }
 //查询小区
@@ -116,5 +123,113 @@ export function getXiaoquList(query) {
     url: "/parking/parking_xiaoqu/list",
     method: "get",
     params: query,
+  });
+}
+//根据id查看小区
+export function getXiaoquById(id) {
+  return request({
+    url: "/parking/parking_xiaoqu/" + id,
+    method: "get",
+  });
+}
+//查询地磁设备
+export function listGeomagnetic(query) {
+  return request({
+    url: "/parking/parking_geomagnetism/list",
+    method: "get",
+    params: query,
+  });
+}
+//监控设备
+export function listMonitor(query) {
+  return request({
+    url: "/parking/parking_monitor/list",
+    method: "get",
+    params: query,
+  });
+}
+//查看监控详情
+export function getMonitorById(id) {
+  return request({
+    url: "/parking/parking_monitor/" + id,
+    method: "get",
+  });
+}
+//车辆管理
+
+export function listCar(query) {
+  return request({
+    url: "/parking/parking_car/list",
+    method: "get",
+    params: query,
+  });
+}
+//车辆进出
+export function listCarInout(query) {
+  return request({
+    url: "/parking/car_inout/list",
+    method: "get",
+    params: query,
+  });
+}
+//停车管理
+export function listParking_manage(query) {
+  return request({
+    url: "/parking/parking_session/list",
+    method: "get",
+    params: query,
+  });
+}
+
+// APP 大屏 - 顶部卡片统计
+export function getAppTopCards(params) {
+  return request({
+    url: "/parking/app/top-cards",
+    method: "get",
+    params,
+  });
+}
+
+// APP 大屏 - 车位占用与紧张指数
+export function getAppSpaceUsage(params) {
+  return request({
+    url: "/parking/app/space-usage",
+    method: "get",
+    params,
+  });
+}
+
+// APP 大屏 - 停留时长分桶（近7天）
+export function getAppDurationBuckets(params) {
+  return request({
+    url: "/parking/app/duration",
+    method: "get",
+    params,
+  });
+}
+
+//工单情况
+
+export function getAppWorkOrders(params) {
+  return request({
+    url: "/parking/app/work-orders",
+    method: "get",
+    params,
+  });
+}
+// 用户列表（物业负责人）
+export function listUsers(params) {
+  return request({
+    url: "/system/user/list",
+    method: "get",
+    params,
+  });
+}
+// 新增小区
+export function addCommunity(data) {
+  return request({
+    url: "/parking/parking_xiaoqu",
+    method: "post",
+    data,
   });
 }

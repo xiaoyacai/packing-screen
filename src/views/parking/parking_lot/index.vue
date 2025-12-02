@@ -54,7 +54,6 @@ import {
   addParking_lot,
   updateParking_lot,
   getPianquList,
-  exportParking_lot,
   getParking_lotList,
 } from '@/api/parking/parking_lot';
 import Option from '../components/option.vue';
@@ -541,13 +540,7 @@ export default {
     },
     /** 导出按钮操作 */
     handleExport() {
-      this.download(
-        'parking/parking_lot/export',
-        {
-          ...this.queryParams,
-        },
-        `停车场管理.xlsx`
-      );
+      this.download('parking/parking_lot/export', {}, `停车场管理.xlsx`);
     },
     /** 处理表格顶部按钮点击 */
     handleButtonClick(button) {

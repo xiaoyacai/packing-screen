@@ -5,7 +5,7 @@
     size="small"
     :inline="true"
     v-show="showSearch"
-    label-width="68px"
+    class="filter-inline-row"
   >
     <el-form-item
       v-for="(filter, index) in filterConfig"
@@ -19,7 +19,6 @@
         v-model="queryParams[filter.key]"
         :placeholder="filter.placeholder"
         clearable
-        style="width: 240px"
         @keyup.enter.native="handleQuery"
       />
       <!-- 下拉选择 -->
@@ -28,18 +27,18 @@
         :value="queryParams[filter.key]"
         @input="handleSelectChange(filter.key, $event)"
         :placeholder="filter.placeholder"
+        @visible-change="(visible) => handleSelectVisibleChange(filter, visible)"
         clearable
         filterable
         allow-create
         default-first-option
         :filter-method="(query) => handleSelectFilter(filter.key, query)"
-        style="width: 240px"
       >
         <!-- 支持字典数据 -->
         <template v-if="filter.dictType">
           <el-option
-            v-for="dict in getFilteredDictOptions(filter.key, filter.dictType)"
-            :key="dict.value"
+            v-for="(dict, dictIndex) in getFilteredDictOptions(filter.key, filter.dictType)"
+            :key="`${filter.key}-${dict.value}-${dictIndex}`"
             :label="dict.label"
             :value="dict.value"
           />
@@ -47,8 +46,8 @@
         <!-- 支持普通选项 -->
         <template v-else>
           <el-option
-            v-for="option in getFilteredOptions(filter.key, filter.options)"
-            :key="option.value"
+            v-for="(option, optionIndex) in getFilteredOptions(filter.key, filter.options)"
+            :key="`${filter.key}-${option.value}-${optionIndex}`"
             :label="option.label"
             :value="option.value"
           />
@@ -59,7 +58,6 @@
         v-else-if="filter.type === 'daterange'"
         :value="dateRange[filter.key]"
         @input="handleDateRangeInput(filter.key, $event)"
-        style="width: 240px"
         value-format="yyyy-MM-dd"
         type="daterange"
         range-separator="-"
@@ -76,7 +74,7 @@
 
 <script>
 export default {
-  name: "FilterBar",
+  name: 'FilterBar',
   props: {
     filterConfig: {
       type: Array,
@@ -116,6 +114,7 @@ export default {
     },
     filterConfig: {
       immediate: true,
+      deep: true,
       handler() {
         this.initFilterStates();
       },
@@ -130,8 +129,8 @@ export default {
     initQueryParams() {
       const params = {};
       const dateRanges = {};
-      this.filterConfig.forEach((filter) => {
-        if (filter.type === "daterange") {
+      this.filterConfig.forEach(filter => {
+        if (filter.type === 'daterange') {
           dateRanges[filter.key] = filter.defaultValue || [];
         } else {
           // 如果 value 中已有该字段，使用 value 中的值；否则使用默认值
@@ -149,9 +148,9 @@ export default {
     },
     // 初始化过滤状态
     initFilterStates() {
-      this.filterConfig.forEach((filter) => {
-        if (filter.type === "select") {
-          this.$set(this.filterQueries, filter.key, "");
+      this.filterConfig.forEach(filter => {
+        if (filter.type === 'select') {
+          this.$set(this.filterQueries, filter.key, '');
           this.$set(this.filterLoading, filter.key, false);
           if (filter.dictType) {
             // 字典数据，初始化为完整的字典选项
@@ -190,7 +189,7 @@ export default {
         clearTimeout(this.filterTimeouts[key]);
       }
       if (!this.filterTimeouts) {
-        this.$set(this, "filterTimeouts", {});
+        this.$set(this, 'filterTimeouts', {});
       }
 
       this.filterTimeouts[key] = setTimeout(() => {
@@ -198,12 +197,8 @@ export default {
 
         // 如果查询为空，显示所有选项
         if (!query) {
-          const filter = this.filterConfig.find((f) => f.key === key);
-          this.$set(
-            this.filteredOptions,
-            key,
-            (filter && filter.options) || []
-          );
+          const filter = this.filterConfig.find(f => f.key === key);
+          this.$set(this.filteredOptions, key, (filter && filter.options) || []);
           this.$set(this.filterLoading, key, false);
           return;
         }
@@ -212,10 +207,10 @@ export default {
         this.$set(this.filterLoading, key, true);
 
         // 本地过滤
-        const filter = this.filterConfig.find((f) => f.key === key);
+        const filter = this.filterConfig.find(f => f.key === key);
         if (filter && filter.options) {
           const filtered = filter.options.filter(
-            (option) =>
+            option =>
               option.label.toLowerCase().includes(query.toLowerCase()) ||
               option.value.toLowerCase().includes(query.toLowerCase())
           );
@@ -247,18 +242,26 @@ export default {
     // 处理输入框变化
     handleInputChange(key, value) {
       this.$set(this.queryParams, key, value);
-      this.$emit("input", { ...this.queryParams });
+      this.$emit('input', { ...this.queryParams });
     },
     // 处理下拉选择变化
     handleSelectChange(key, value) {
       this.$set(this.queryParams, key, value);
-      this.$emit("input", { ...this.queryParams });
+      this.$emit('input', { ...this.queryParams });
+    },
+    handleSelectVisibleChange(filter, visible) {
+      if (visible) {
+        this.$emit('select-open', {
+          key: filter && filter.key,
+          filter,
+        });
+      }
     },
     // 处理下拉框筛选
     handleSelectFilter(key, query) {
       // 如果查询为空，显示所有选项
       if (!query) {
-        const filter = this.filterConfig.find((f) => f.key === key);
+        const filter = this.filterConfig.find(f => f.key === key);
         if (filter) {
           if (filter.dictType) {
             // 字典数据，保持原样
@@ -271,14 +274,14 @@ export default {
         return;
       }
 
-      const filter = this.filterConfig.find((f) => f.key === key);
+      const filter = this.filterConfig.find(f => f.key === key);
       if (!filter) return;
 
       // 如果是字典数据，从字典中筛选
       if (filter.dictType) {
         const dictOptions = this.getDictOptions(filter.dictType);
         const filtered = dictOptions.filter(
-          (option) =>
+          option =>
             option.label.toLowerCase().includes(query.toLowerCase()) ||
             String(option.value).toLowerCase().includes(query.toLowerCase())
         );
@@ -286,7 +289,7 @@ export default {
       } else if (filter.options) {
         // 普通选项，进行本地筛选
         const filtered = filter.options.filter(
-          (option) =>
+          option =>
             option.label.toLowerCase().includes(query.toLowerCase()) ||
             String(option.value).toLowerCase().includes(query.toLowerCase())
         );
@@ -296,7 +299,7 @@ export default {
     // 处理日期范围输入变化
     handleDateRangeInput(key, value) {
       this.$set(this.dateRange, key, value);
-      this.$emit("dateRangeChange", { ...this.dateRange });
+      this.$emit('dateRangeChange', { ...this.dateRange });
     },
     // 远程搜索功能（可选）
     async fetchRemoteOptions(query, key) {
@@ -308,7 +311,7 @@ export default {
         // this.$set(this.filteredOptions, key, response.data);
 
         // 模拟API调用
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await new Promise(resolve => setTimeout(resolve, 500));
 
         // 模拟返回数据
         const mockData = [
@@ -318,14 +321,14 @@ export default {
 
         this.$set(this.filteredOptions, key, mockData);
       } catch (error) {
-        console.error("远程搜索失败:", error);
+        console.error('远程搜索失败:', error);
         // 失败时显示本地过滤结果
-        const filter = this.filterConfig.find((f) => f.key === key);
+        const filter = this.filterConfig.find(f => f.key === key);
         if (filter && filter.options) {
           this.$set(
             this.filteredOptions,
             key,
-            filter.options.filter((option) =>
+            filter.options.filter(option =>
               option.label.toLowerCase().includes(query.toLowerCase())
             )
           );
@@ -337,23 +340,22 @@ export default {
     handleQuery() {
       // 合并日期范围到查询参数
       const queryParams = { ...this.queryParams };
-      Object.keys(this.dateRange).forEach((key) => {
+      Object.keys(this.dateRange).forEach(key => {
         if (this.dateRange[key] && this.dateRange[key].length === 2) {
           queryParams[`begin${key.charAt(0).toUpperCase() + key.slice(1)}`] =
             this.dateRange[key][0];
-          queryParams[`end${key.charAt(0).toUpperCase() + key.slice(1)}`] =
-            this.dateRange[key][1];
+          queryParams[`end${key.charAt(0).toUpperCase() + key.slice(1)}`] = this.dateRange[key][1];
         }
       });
-      this.$emit("query", queryParams);
-      this.$emit("dateRange", this.dateRange);
+      this.$emit('query', queryParams);
+      this.$emit('dateRange', this.dateRange);
     },
     handleReset() {
       // 重置查询参数
       const params = {};
       const dateRanges = {};
-      this.filterConfig.forEach((filter) => {
-        if (filter.type === "daterange") {
+      this.filterConfig.forEach(filter => {
+        if (filter.type === 'daterange') {
           dateRanges[filter.key] = [];
         } else {
           params[filter.key] = undefined;
@@ -368,21 +370,21 @@ export default {
       }
 
       // 重置过滤状态
-      Object.keys(this.filterQueries).forEach((key) => {
-        this.$set(this.filterQueries, key, "");
+      Object.keys(this.filterQueries).forEach(key => {
+        this.$set(this.filterQueries, key, '');
         this.$set(this.filterLoading, key, false);
 
         // 恢复原始选项
-        const filter = this.filterConfig.find((f) => f.key === key);
+        const filter = this.filterConfig.find(f => f.key === key);
         if (filter && !filter.dictType && filter.options) {
           this.$set(this.filteredOptions, key, filter.options);
         }
       });
 
       // 更新父组件
-      this.$emit("input", this.queryParams);
-      this.$emit("dateRangeChange", this.dateRange);
-      this.$emit("reset", this.queryParams);
+      this.$emit('input', this.queryParams);
+      this.$emit('dateRangeChange', this.dateRange);
+      this.$emit('reset', this.queryParams);
     },
   },
 };
@@ -390,8 +392,17 @@ export default {
 
 <style scoped>
 /* 与用户页面保持一致的样式 */
+/* 使用默认的 inline 表单布局，让表单项根据容器宽度自动换行 */
+.filter-inline-row {
+  display: flex;
+  flex-wrap: wrap !important;
+  align-items: center;
+  justify-content: flex-start;
+}
+
 ::v-deep .el-form-item {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+  margin-right: 12px;
 }
 
 ::v-deep .el-form-item__label {
@@ -411,8 +422,5 @@ export default {
 ::v-deep .el-button--mini {
   padding: 9px 15px;
   font-size: 12px;
-}
-::v-deep .el-form-item__label {
-  width: 80px !important;
 }
 </style>

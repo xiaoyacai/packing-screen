@@ -8,25 +8,13 @@
         </div>
         <div class="chart-right">
           <div class="legend-item">
-            <div class="legend-total">
-              <span class="legend-label">全部报修</span>
-              <span class="legend-value">58</span>
-            </div>
+            <span class="legend-label">全部报修</span>
+            <span class="legend-value">{{ totalCount }}</span>
           </div>
-          <div class="legend-item">
-            <div class="legend-color pending"></div>
-            <span class="legend-label">待派单</span>
-            <span class="legend-value">0</span>
-          </div>
-          <div class="legend-item">
-            <div class="legend-color in-progress"></div>
-            <span class="legend-label">处理中</span>
-            <span class="legend-value">21</span>
-          </div>
-          <div class="legend-item">
-            <div class="legend-color completed"></div>
-            <span class="legend-label">已完成</span>
-            <span class="legend-value">10</span>
+          <div v-for="item in legendStats" :key="item.label" class="legend-item">
+            <div class="legend-color" :class="item.className"></div>
+            <span class="legend-label">{{ item.label }}</span>
+            <span class="legend-value">{{ item.value }}</span>
           </div>
         </div>
       </div>
@@ -35,61 +23,150 @@
 </template>
 
 <script>
-import * as echarts from "echarts";
+import * as echarts from 'echarts';
 
 export default {
-  name: "ParkingUsageChart",
+  name: 'ParkingUsageChart',
+  props: {
+    stats: {
+      type: Object,
+      default: () => ({
+        total: 0,
+        pending: 0,
+        inProgress: 0,
+        done: 0,
+      }),
+    },
+  },
   data() {
     return {
       chart: null,
       chartOption: {
         tooltip: {
-          trigger: "item",
-          formatter: "{a} <br/>{b}: {c} ({d}%)",
-          position: function (point, params, dom, rect, size) {
+          trigger: 'item',
+          formatter: '{a} <br/>{b}: {c} ({d}%)',
+          position: function (point) {
             // 让 tooltip 始终显示在鼠标右侧，避免被左侧 sidebar 遮挡
             return [point[0] + 20, point[1]];
           },
         },
         series: [
           {
-            name: "报修状态",
-            type: "pie",
-            radius: ["40%", "70%"],
-            center: ["50%", "50%"],
+            name: '报修状态',
+            type: 'pie',
+            radius: ['55%', '80%'],
+            center: ['50%', '52%'],
             avoidLabelOverlap: false,
             itemStyle: {
               borderRadius: 10,
-              borderColor: "#fff",
+              borderColor: '#fff',
               borderWidth: 2,
             },
             label: {
               show: false,
-              position: "center",
+              position: 'center',
             },
             emphasis: {
               label: {
                 show: true,
-                fontSize: "18",
-                fontWeight: "bold",
+                fontSize: '18',
+                fontWeight: 'bold',
               },
             },
             labelLine: {
               show: false,
             },
-            data: [
-              { value: 10, name: "待派单", itemStyle: { color: "#3b82f6" } },
-              { value: 21, name: "处理中", itemStyle: { color: "#f59e0b" } },
-              { value: 10, name: "已完成", itemStyle: { color: "#10b981" } },
-            ],
+            data: [],
+          },
+        ],
+        graphic: [
+          {
+            type: 'text',
+            left: 'center',
+            top: '48%',
+            style: {
+              text: '处理中\n0单',
+              textAlign: 'center',
+              fill: '#1f2937',
+              fontSize: 16,
+              fontWeight: 600,
+              lineHeight: 20,
+            },
           },
         ],
       },
     };
   },
+  computed: {
+    normalizedStats() {
+      const raw = this.stats || {};
+      const toNumber = value => {
+        if (value === null || value === undefined || value === '') {
+          return null;
+        }
+        const num = Number(value);
+        return Number.isFinite(num) ? num : null;
+      };
+      const pendingRaw = toNumber(raw.pending);
+      const doneRaw = toNumber(raw.done ?? raw.completed);
+      const inProgressRaw = toNumber(
+        raw.inProgress ??
+          raw.dealing ??
+          raw.dealIng ??
+          raw.processing ??
+          raw.processingCount ??
+          raw.processingNum ??
+          raw.doing
+      );
+      const totalRaw = toNumber(raw.total);
+      const pending = pendingRaw != null ? pendingRaw : 0;
+      const done = doneRaw != null ? doneRaw : 0;
+      let inProgress = inProgressRaw != null ? inProgressRaw : null;
+      let total =
+        totalRaw != null ? totalRaw : pending + (inProgress != null ? inProgress : 0) + done;
+      if (inProgress == null) {
+        inProgress = total != null ? total - pending - done : 0;
+      }
+      if (!Number.isFinite(inProgress) || inProgress < 0) {
+        inProgress = 0;
+      }
+      if (!Number.isFinite(total) || total < 0) {
+        total = pending + inProgress + done;
+      }
+      return {
+        total,
+        pending,
+        inProgress,
+        done,
+      };
+    },
+    totalCount() {
+      return this.normalizedStats.total;
+    },
+    legendStats() {
+      const { pending, inProgress, done } = this.normalizedStats;
+      return [
+        { label: '待派单', value: pending, className: 'pending' },
+        { label: '处理中', value: inProgress, className: 'in-progress' },
+        { label: '已完成', value: done, className: 'completed' },
+      ];
+    },
+  },
+  watch: {
+    stats: {
+      deep: true,
+      immediate: true,
+      handler() {
+        this.$nextTick(() => {
+          this.updateChart();
+        });
+      },
+    },
+  },
   mounted() {
     this.$nextTick(() => {
       this.initChart();
+      this.updateChart();
     });
   },
   beforeDestroy() {
@@ -101,8 +178,49 @@ export default {
   methods: {
     initChart() {
       if (!this.$refs.chartRef) return;
+      if (this.chart) {
+        this.chart.dispose();
+      }
       this.chart = echarts.init(this.$refs.chartRef);
-      this.chart.setOption(this.chartOption);
+    },
+    updateChart() {
+      if (!this.$refs.chartRef) return;
+      if (!this.chart) {
+        this.initChart();
+      }
+      if (!this.chart) return;
+      const seriesData = this.legendStats.map(item => ({
+        value: item.value,
+        name: item.label,
+        itemStyle: { color: this.getColor(item.className) },
+      }));
+      const option = {
+        tooltip: this.chartOption.tooltip,
+        series: [
+          {
+            ...this.chartOption.series[0],
+            data: seriesData,
+          },
+        ],
+        graphic: [
+          {
+            ...this.chartOption.graphic[0],
+            style: {
+              ...this.chartOption.graphic[0].style,
+              text: `处理中\n${this.normalizedStats.inProgress}单`,
+            },
+          },
+        ],
+      };
+      this.chart.setOption(option, true);
+    },
+    getColor(className) {
+      const colorMap = {
+        pending: '#a2aef2',
+        'in-progress': '#fdbf3f',
+        completed: '#46d16c',
+      };
+      return colorMap[className] || '#a2aef2';
     },
   },
 };
@@ -111,13 +229,12 @@ export default {
 <style scoped>
 .parking-usage-chart {
   background: white;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  height: 100%;
+  border-radius: 12px;
+  padding: 22px 24px;
+  box-shadow: 0 10px 24px rgba(15, 34, 58, 0.08);
+
   display: flex;
   flex-direction: column;
-  height: 260px;
 }
 
 .chart-container {
@@ -131,45 +248,51 @@ export default {
   font-size: 18px;
   font-weight: bold;
   color: #1f2937;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   flex-shrink: 0;
 }
 
 .chart-content {
   display: flex;
   align-items: center;
-  gap: 30px;
+  justify-content: space-around;
   flex: 1;
 }
 
 .chart-left {
   flex-shrink: 0;
-  min-width: 200px;
 }
 
 .chart-wrapper {
-  width: 200px;
-  height: 200px;
+  width: 190px;
+  height: 190px;
   position: relative;
 }
 
 .chart-right {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  margin-bottom: 15px;
+  justify-content: flex-start;
   gap: 10px;
 }
 
 .legend-total {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+  align-items: center;
   width: 100%;
   font-weight: 600;
   color: #1f2937;
+  gap: 12px;
 }
 
 .legend-color {
@@ -179,15 +302,15 @@ export default {
 }
 
 .legend-color.pending {
-  background-color: #3b82f6;
+  background-color: #a2aef2;
 }
 
 .legend-color.in-progress {
-  background-color: #f59e0b;
+  background-color: #fdbf3f;
 }
 
 .legend-color.completed {
-  background-color: #10b981;
+  background-color: #46d16c;
 }
 
 .legend-label {
@@ -197,7 +320,31 @@ export default {
 
 .legend-value {
   color: #1f2937;
+  font-size: 26px;
   font-weight: 600;
-  font-size: 14px;
+}
+
+.legend-total .legend-value {
+}
+
+/* 笔记本等中等尺寸屏幕下，缩小环状图尺寸 */
+@media (max-width: 1440px) {
+  .chart-wrapper {
+    width: 160px;
+    height: 160px;
+  }
+  .chart-right {
+    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .legend-value {
+    font-size: 20px;
+  }
+  .chart-title {
+    margin-bottom: 0;
+  }
 }
 </style>

@@ -59,12 +59,9 @@
           />
           <el-table-column label="状态" align="center" key="status" v-if="columns.status.visible">
             <template slot-scope="scope">
-              <el-switch
-                v-model="scope.row.status"
-                active-value="0"
-                inactive-value="1"
-                @change="handleStatusChange(scope.row)"
-              ></el-switch>
+              <el-tag
+                :type="getStatusType(scope.row.eventResults)"
+              >{{ getStatusLabel(scope.row.eventResults) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column
@@ -73,27 +70,25 @@
             prop="createTime"
             v-if="columns.createTime.visible"
             width="160"
-          >
-            <template slot-scope="scope">
-              <el-tag>{{ scope.row.createTime }}</el-tag>
-            </template>
-          </el-table-column>
+          ></el-table-column>
         </template>
 
         <!-- 告警工单表格列 -->
         <template v-else>
           <el-table-column prop="id" label="序号" width="80" align="center" />
-          <el-table-column prop="alarmName" label="告警名称" width="120" />
-          <el-table-column prop="content" label="内容" width="150" />
-          <el-table-column prop="time" label="时间" width="180" />
-          <el-table-column prop="parkingName" label="停车场名称" width="200" />
-          <el-table-column prop="responsible" label="责任人" width="100" />
-          <el-table-column prop="status" label="状态" width="100">
+          <el-table-column prop="eventType" label="告警名称" />
+          <el-table-column prop="eventType" label="内容" />
+          <el-table-column prop="createTime" label="时间" />
+          <el-table-column prop="lotName" label="停车场名称" />
+          <el-table-column prop="fzrName" label="责任人" />
+          <el-table-column prop="eventResults" label="状态">
             <template slot-scope="scope">
-              <el-tag :type="getStatusType(scope.row.status)">{{ scope.row.status }}</el-tag>
+              <el-tag
+                :type="getStatusType(scope.row.eventResults)"
+              >{{ getStatusLabel(scope.row.eventResults) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="timeliness" label="时效状态" width="200" />
+          <el-table-column prop="timeLimit" label="时效状态" />
         </template>
       </el-table>
     </div>
@@ -113,10 +108,10 @@
 </template>
 
 <script>
-import Pagination from "@/components/Pagination";
+import Pagination from '@/components/Pagination';
 
 export default {
-  name: "AlarmTable",
+  name: 'AlarmTable',
   components: {
     Pagination,
   },
@@ -124,12 +119,12 @@ export default {
     // 表格标题
     title: {
       type: String,
-      default: "告警工单",
+      default: '告警工单',
     },
     // 表格类型：'user' 或 'alarm'
     tableType: {
       type: String,
-      default: "alarm",
+      default: 'alarm',
     },
     // 表格数据
     tableData: {
@@ -182,36 +177,56 @@ export default {
   },
   methods: {
     getStatusType(status) {
+      const value = Number(status);
       const statusMap = {
-        待接单: "warning",
-        已接单: "info",
-        处置中: "primary",
-        已完成: "success",
+        0: 'warning',
+        1: 'primary',
+        2: 'success',
       };
-      return statusMap[status] || "info";
+      if (statusMap.hasOwnProperty(value)) {
+        return statusMap[value];
+      }
+      const textMap = {
+        待处置: 'warning',
+        处置中: 'primary',
+        已处置: 'success',
+      };
+      return textMap[status] || 'info';
+    },
+    getStatusLabel(status) {
+      const value = Number(status);
+      const labelMap = {
+        0: '待处置',
+        1: '处置中',
+        2: '已处置',
+      };
+      if (labelMap.hasOwnProperty(value)) {
+        return labelMap[value];
+      }
+      return status !== undefined && status !== null && status !== '' ? status : '--';
     },
     handlePageChange(page) {
       this.currentPage = page;
-      this.$emit("page-change", page);
+      this.$emit('page-change', page);
     },
     handlePagination({ page, limit }) {
       this.currentPage = page;
-      this.$emit("pagination", { page, limit });
+      this.$emit('pagination', { page, limit });
     },
     handleSelectionChange(selection) {
-      this.$emit("selection-change", selection);
+      this.$emit('selection-change', selection);
     },
     handleStatusChange(row) {
-      this.$emit("status-change", row);
+      this.$emit('status-change', row);
     },
     handleUpdate(row) {
-      this.$emit("update", row);
+      this.$emit('update', row);
     },
     handleDelete(row) {
-      this.$emit("delete", row);
+      this.$emit('delete', row);
     },
     handleCommand(command, row) {
-      this.$emit("command", command, row);
+      this.$emit('command', command, row);
     },
     parseTime(time) {
       // 格式化时间，使用全局方法或简单格式化
@@ -219,7 +234,7 @@ export default {
         return this.$parseTime(time);
       }
       // 如果没有全局方法，返回原时间字符串
-      return time || "";
+      return time || '';
     },
   },
 };
@@ -233,10 +248,10 @@ export default {
 }
 
 .table-title {
-  font-size: 18px;
-  font-weight: bold;
-  color: #1f2937;
-  margin-bottom: 20px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 18px;
   flex-shrink: 0;
 }
 
@@ -256,21 +271,29 @@ export default {
 }
 
 ::v-deep .el-table {
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
+  border: 1px solid #edf1f7;
 }
 
 ::v-deep .el-table th {
-  background-color: #f8fafc;
-  color: #374151;
+  background-color: #f3f6fb;
+  color: #1f2937;
   font-weight: 600;
+  border-bottom: 1px solid #e5eaf2;
 }
 
 ::v-deep .el-table td {
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #eef2f7;
+  color: #4b5563;
+  font-size: 14px;
+}
+
+::v-deep .el-table__body tr:hover > td {
+  background: #f7f9fc !important;
 }
 
 ::v-deep .el-table--striped .el-table__body tr.el-table__row--striped td {
-  background: #f9fafb;
+  background: #fafbfd;
 }
 </style>

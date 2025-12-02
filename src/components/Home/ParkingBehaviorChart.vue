@@ -6,25 +6,12 @@
         <div ref="chartRef" class="chart-container"></div>
       </div>
       <div class="chart-right">
-        <div class="legend-item">
-          <span class="legend-label">1小时以内</span>
-          <div class="legend-color within-1h"></div>
-        </div>
-        <div class="legend-item">
-          <span class="legend-label">1-3小时</span>
-          <div class="legend-color one-to-three"></div>
-        </div>
-        <div class="legend-item">
-          <span class="legend-label">3-6小时</span>
-          <div class="legend-color three-to-six"></div>
-        </div>
-        <div class="legend-item">
-          <span class="legend-label">6-12小时</span>
-          <div class="legend-color six-to-twelve"></div>
-        </div>
-        <div class="legend-item">
-          <span class="legend-label">12小时以上</span>
-          <div class="legend-color over-twelve"></div>
+        <div v-for="item in legendStats" :key="item.label" class="legend-item">
+          <div class="legend-left">
+            <span class="legend-label">{{ item.label }}</span>
+            <div class="legend-color" :class="item.className"></div>
+          </div>
+          <!-- <span class="legend-value">{{ item.percent }}</span> -->
         </div>
       </div>
     </div>
@@ -32,97 +19,135 @@
 </template>
 
 <script>
-import * as echarts from "echarts";
+import * as echarts from 'echarts';
 
 export default {
-  name: "ParkingBehaviorChart",
+  name: 'ParkingBehaviorChart',
+  props: {
+    stats: {
+      type: Object,
+      default: () => ({
+        '0-1h': 0,
+        '1-2h': 0,
+        '2-3h': 0,
+        '3-6h': 0,
+        '6-12h': 0,
+        '12h+': 0,
+      }),
+    },
+  },
   data() {
     return {
       chart: null,
+      bucketConfig: [
+        { key: '0-1h', label: '1小时以内', className: 'within-1h', color: '#3b82f6' },
+        { key: '1-2h', label: '1-2小时', className: 'one-to-two', color: '#06b6d4' },
+        { key: '2-3h', label: '2-3小时', className: 'two-to-three', color: '#0ea5e9' },
+        { key: '3-6h', label: '3-6小时', className: 'three-to-six', color: '#10b981' },
+        { key: '6-12h', label: '6-12小时', className: 'six-to-twelve', color: '#f59e0b' },
+        { key: '12h+', label: '12小时以上', className: 'over-twelve', color: '#ef4444' },
+      ],
       chartOption: {
         tooltip: {
-          trigger: "item",
-          formatter: function (params) {
-            // 鼠标悬浮时显示更大的文字
+          trigger: 'item',
+          formatter(params) {
             return (
               '<div style="font-size: 16px; font-weight: bold; margin-bottom: 5px;">' +
               params.seriesName +
-              "</div>" +
+              '</div>' +
               '<div style="font-size: 14px;">' +
               params.name +
-              ": " +
+              ': ' +
               params.value +
-              " (" +
+              ' (' +
               params.percent +
-              "%)" +
-              "</div>"
+              '%)' +
+              '</div>'
             );
           },
-          position: function (point, params, dom, rect, size) {
-            // 让 tooltip 始终显示在鼠标右侧，避免被左侧 sidebar 遮挡
+          position(point) {
             return [point[0] + 20, point[1]];
           },
-          confine: false, // 允许 tooltip 超出图表区域显示
+          confine: false,
         },
         series: [
           {
-            name: "停车时长分布",
-            type: "pie",
-            radius: ["30%", "70%"],
-            center: ["50%", "50%"],
+            name: '停车时长分布',
+            type: 'pie',
+            radius: ['0%', '72%'],
+            center: ['50%', '52%'],
             avoidLabelOverlap: false,
             itemStyle: {
               borderRadius: 8,
-              borderColor: "#fff",
+              borderColor: '#fff',
               borderWidth: 2,
             },
             label: {
               show: true,
-              position: "outside",
-              formatter: function (params) {
-                // 时间单独一行，百分比单独一行显示
+              position: 'outside',
+              formatter(params) {
                 const name = params.name;
-                const percent = params.percent + "%";
-                return name + "\n" + percent;
+                const percent = params.percent + '%';
+                return name + '\n' + percent;
               },
-              fontSize: 12,
-              lineHeight: 16, // 设置行高，支持多行显示
-              align: "left", // 左对齐，确保换行后对齐一致
+              fontSize: 12, // 略微放大饼图标签文字，兼顾笔记本可读性
+              lineHeight: 16,
+              align: 'left',
             },
             emphasis: {
               label: {
                 show: true,
-                fontSize: "14",
-                fontWeight: "bold",
+                fontSize: '14',
+                fontWeight: 'bold',
               },
             },
             labelLine: {
               show: true,
-              length: 15, // 标签线第一段长度
-              length2: 10, // 标签线第二段长度
+              // 缩短标签引导线长度，适配较小图表尺寸
+              length: 10,
+              length2: 6,
               lineStyle: {
                 width: 1,
               },
             },
-            data: [
-              { value: 10, name: "1小时以内", itemStyle: { color: "#3b82f6" } },
-              { value: 20, name: "1-3小时", itemStyle: { color: "#06b6d4" } },
-              { value: 30, name: "3-6小时", itemStyle: { color: "#10b981" } },
-              { value: 25, name: "6-12小时", itemStyle: { color: "#f59e0b" } },
-              {
-                value: 15,
-                name: "12小时以上",
-                itemStyle: { color: "#ef4444" },
-              },
-            ],
+            data: [],
           },
         ],
       },
     };
   },
+  computed: {
+    legendStats() {
+      const total = this.bucketConfig.reduce((sum, item) => {
+        const value = Number(this.stats[item.key]) || 0;
+        return sum + value;
+      }, 0);
+      return this.bucketConfig.map(item => {
+        const value = Number(this.stats[item.key]) || 0;
+        const percent = total > 0 ? `${Math.round((value / total) * 100)}%` : '0%';
+        return {
+          label: item.label,
+          value,
+          percent,
+          className: item.className,
+          color: item.color,
+        };
+      });
+    },
+  },
+  watch: {
+    legendStats: {
+      handler(newStats) {
+        this.updateChart(newStats);
+      },
+      deep: true,
+      immediate: true,
+    },
+  },
   mounted() {
     this.$nextTick(() => {
       this.initChart();
+      this.updateChart(this.legendStats);
     });
   },
   beforeDestroy() {
@@ -134,8 +159,31 @@ export default {
   methods: {
     initChart() {
       if (!this.$refs.chartRef) return;
+      if (this.chart) return;
       this.chart = echarts.init(this.$refs.chartRef);
-      this.chart.setOption(this.chartOption);
+      this.chart.setOption(this.chartOption, { notMerge: true });
+    },
+    updateChart(stats) {
+      if (!this.$refs.chartRef) return;
+      if (!this.chart) {
+        this.initChart();
+      }
+      if (!this.chart) return;
+      const seriesData = stats.map(item => ({
+        value: item.value,
+        name: item.label,
+        itemStyle: { color: item.color },
+      }));
+      this.chart.setOption(
+        {
+          series: [
+            {
+              data: seriesData,
+            },
+          ],
+        },
+        { notMerge: false }
+      );
     },
   },
 };
@@ -144,20 +192,19 @@ export default {
 <style scoped>
 .parking-behavior-chart {
   background: white;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  height: 100%;
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 18px rgba(15, 34, 58, 0.06);
+  min-height: 240px;
   display: flex;
   flex-direction: column;
-  height: 260px;
 }
 
 .chart-title {
   font-size: 18px;
   font-weight: bold;
   color: #1f2937;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   flex-shrink: 0;
 }
 
@@ -165,6 +212,7 @@ export default {
   display: flex;
   align-items: center;
   flex: 1;
+  width: 100%;
 }
 
 .chart-left {
@@ -177,23 +225,22 @@ export default {
 
 .chart-container {
   width: 100%; /* 填满父容器 */
-  max-width: 500px; /* 设置最大宽度，可以根据需要调整 */
-  height: 190px;
-  min-width: 350px; /* 设置最小宽度，确保图表不会太小 */
+  height: 180px;
 }
 
 .chart-right {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  width: 20%;
+  justify-content: center;
+  gap: 16px;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  margin-bottom: 15px;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 14px;
+  width: 100%;
 }
 
 .legend-color {
@@ -202,12 +249,23 @@ export default {
   border-radius: 2px;
 }
 
+.legend-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
 .legend-color.within-1h {
   background-color: #3b82f6;
 }
 
-.legend-color.one-to-three {
+.legend-color.one-to-two {
   background-color: #06b6d4;
+}
+
+.legend-color.two-to-three {
+  background-color: #0ea5e9;
 }
 
 .legend-color.three-to-six {
@@ -223,14 +281,36 @@ export default {
 }
 
 .legend-label {
-  color: #6b7280;
+  color: #374151;
   font-size: 14px;
-  flex: 1;
 }
 
 .legend-value {
-  color: #1f2937;
-  font-weight: 600;
+  color: #6b7280;
+  font-weight: 500;
   font-size: 14px;
+}
+
+/* 笔记本等中等尺寸屏幕下，进一步缩小饼图尺寸，避免占用过多高度 */
+@media (max-width: 1440px) {
+  .parking-behavior-chart {
+    height: 220px;
+  }
+  .chart-container {
+    width: 90%;
+  }
+  .chart-content {
+    height: 140px;
+  }
+  /* 笔记本尺寸下，缩小图例文字和颜色标签旁的文字 */
+  .legend-label {
+    font-size: 11px;
+  }
+  .legend-item {
+    gap: 8px;
+  }
+  .chart-right {
+    gap: 0;
+  }
 }
 </style>

@@ -16,9 +16,7 @@
       :current-page="queryParams.pageNum"
       :page-size="queryParams.pageSize"
       @selection-change="handleSelectionChange"
-      @edit="handleUpdate"
       :dialog-form="form"
-      @delete="handleDelete"
       @pagination="handlePagination"
       @button-click="handleButtonClick"
       :buttons="buttons"
@@ -37,7 +35,7 @@
           size="mini"
           type="text"
           @click="handleCheck(row)"
-          v-hasPermi="['parking:parking_lot:check']"
+          v-hasPermi="['parking:parking_xiaoqu:check']"
         >查看</el-button>
       </template>
       <!-- 序号列：使用表格自带 index（scope.$index 从 0 开始，+1 显示） -->
@@ -49,12 +47,10 @@
 <script>
 import {
   getXiaoquList,
-  getParking_lot,
-  delParking_lot,
-  addParking_lot,
-  updateParking_lot,
+  addCommunity,
   getPianquList,
-  getParking_lotList,
+  getXiaoquById,
+  listUsers,
 } from '@/api/parking/parking_lot';
 import Option from '../components/option.vue';
 import DataTable from '../components/dataTable.vue';
@@ -68,9 +64,8 @@ export default {
   data() {
     return {
       permission: {
-        query: 'parking:parking_lot:query',
-        edit: 'parking:parking_lot:edit',
-        delete: 'parking:parking_lot:remove',
+        add: 'parking:parking_xiaoqu:add',
+        edit: true,
       },
       options: [
         {
@@ -92,7 +87,7 @@ export default {
         { label: '小区', prop: 'deptName', align: 'center' },
         { label: '片区', prop: 'pianquName', align: 'center' },
         { label: '居民区/街区', prop: 'jiequName', align: 'center' },
-        { label: '地址', prop: 'jiequName', align: 'center' },
+        { label: '地址', prop: 'address', align: 'center' },
         { label: '车位总数', prop: 'carCount', align: 'center' },
         { label: '联网车位数', prop: 'spaceCount', align: 'center' },
         { label: '道闸数量', prop: 'gateCount', align: 'center' },
@@ -102,11 +97,18 @@ export default {
       ],
       buttons: [
         {
+          value: 'add',
+          label: '新增',
+          icon: 'el-icon-plus',
+          plain: true,
+          permission: ['parking:parking_xiaoqu:export'],
+        },
+        {
           value: 'export',
           label: '导出',
           icon: 'el-icon-download',
           plain: true,
-          permission: ['parking:parking_lot:export'],
+          permission: ['parking:parking_xiaoqu:export'],
         },
       ],
 
@@ -127,35 +129,38 @@ export default {
       // 表单字段配置
       formFields: [
         {
-          label: '小区',
-          prop: 'deptName',
-          type: 'input',
-          placeholder: '请输入小区名称',
-          span: 12,
-          required: true,
-        },
-        {
           label: '片区',
           prop: 'pianquName',
-          type: 'input',
-          placeholder: '请选择片区',
+          type: 'select',
+          placeholder: ' ',
           span: 12,
           required: true,
+          optionsValue: [],
         },
         {
           label: '居民区/街区',
           prop: 'jiequName',
-          type: 'input',
-          placeholder: '请选择居民区/街区',
+          type: 'select',
+          placeholder: ' ',
           span: 12,
           required: true,
+          optionsValue: [],
+        },
+        {
+          label: '小区',
+          prop: 'deptName',
+          type: 'input',
+          placeholder: ' ',
+          span: 12,
+          required: true,
+          optionsValue: [],
         },
 
         {
-          label: '地址',
-          prop: 'jiequName',
+          label: '小区地址',
+          prop: 'areaData',
           type: 'input',
-          placeholder: ' 请输入经度',
+          placeholder: '  ',
           span: 12,
           required: true,
         },
@@ -163,15 +168,15 @@ export default {
           label: '车位总数',
           prop: 'carCount',
           type: 'input',
-          placeholder: ' 请输入纬度',
+          placeholder: '  ',
           span: 12,
           required: true,
         },
         {
           label: '联网车辆数',
           prop: 'spaceCount',
-          type: 'phone',
-          placeholder: '请输入负责人联系方式',
+          type: 'input',
+          placeholder: ' ',
           span: 12,
           required: true,
         },
@@ -183,7 +188,15 @@ export default {
           disabled: true,
           span: 12,
         },
-
+        {
+          label: '登记车辆数',
+          prop: ' registerCount',
+          type: 'input',
+          placeholder: ' 0',
+          disabled: true,
+          span: 12,
+          required: false,
+        },
         {
           label: '监控数量',
           prop: 'monitorCount',
@@ -200,13 +213,23 @@ export default {
           disabled: true,
           span: 12,
         },
+
         {
-          label: '登记车辆数',
-          prop: 'carCount',
-          type: 'input',
-          placeholder: '0',
-          disabled: true,
+          label: '物业负责人姓名',
+          prop: 'leader',
+          type: 'select',
+          placeholder: '  ',
           span: 12,
+          required: true,
+          optionsValue: [],
+        },
+        {
+          label: '手机号',
+          prop: 'phone',
+          type: 'input',
+          placeholder: '  ',
+          span: 12,
+          required: true,
         },
       ],
       // 查询参数
@@ -231,10 +254,8 @@ export default {
   methods: {
     // 下拉展开时按需加载远程选项
     handleSelectOpen(option) {
-      console.log('parking', option);
-
       // 片区下拉：打开时动态获取
-      if ((option && option.value === 'pPianquId') || option.prop === 'pPianquId') {
+      if ((option && option.value === 'pianquName') || option.prop === 'pianquName') {
         // 可根据需要替换为实际根节点 id
         getPianquList(100)
           .then(res => {
@@ -244,8 +265,13 @@ export default {
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
             this.options.forEach(option => {
-              if (option.value === 'pPianquId') {
+              if (option.value === 'pianquName') {
                 option.optionsValue = mapped;
+              }
+            });
+            this.formFields.forEach(field => {
+              if (field.prop === 'pianquName') {
+                field.optionsValue = mapped;
               }
             });
           })
@@ -253,11 +279,36 @@ export default {
             this.$modal.msgError('获取片区失败');
           });
       }
+      // 物业负责人：打开时拉取用户列表
+      if ((option && option.value === 'leader') || option.prop === 'leader') {
+        const params = { pageNum: 1, pageSize: 20 };
+        listUsers(params)
+          .then(res => {
+            const list = Array.isArray(res && res.rows)
+              ? res.rows
+              : Array.isArray(res && res.data && res.data.rows)
+              ? res.data.rows
+              : [];
+            const mapped = list.map(item => ({
+              label: item.nickName || item.userName || String(item.userId),
+              value: item.userId,
+            }));
+            // 写入到表单字段配置（弹窗用）
+            this.formFields.forEach(field => {
+              if (field.prop === 'leader') {
+                field.optionsValue = mapped;
+              }
+            });
+          })
+          .catch(() => {
+            this.$modal && this.$modal.msgError && this.$modal.msgError('获取负责人列表失败');
+          });
+      }
     },
     // 接收子组件下拉变更，更新查询参数（如需即选即查可在此触发 getList）
     handleFieldChange({ key, value }) {
       this.$set(this.queryParams, key, value);
-      if (key === 'pPianquId') {
+      if (key === 'pianquName') {
         getPianquList(value)
           .then(res => {
             const list = Array.isArray(res && res.data) ? res.data : [];
@@ -266,53 +317,18 @@ export default {
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
             this.options.forEach(option => {
-              if (option.value === 'pJiequId') {
+              if (option.value === 'jiequName') {
                 option.optionsValue = mapped;
+              }
+            });
+            this.formFields.forEach(formFields => {
+              if (formFields.prop === 'jiequName') {
+                formFields.optionsValue = mapped;
               }
             });
           })
           .catch(() => {
             this.$modal.msgError('获取街区失败');
-          });
-      }
-      if (key === 'pJiequId') {
-        getPianquList(value)
-          .then(res => {
-            const list = Array.isArray(res && res.data) ? res.data : [];
-            const mapped = list.map(item => ({
-              label: item.deptName,
-              value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
-            }));
-            this.options.forEach(option => {
-              if (option.value === 'pXiaoquId') {
-                option.optionsValue = mapped;
-              }
-            });
-          })
-          .catch(() => {
-            this.$modal.msgError('获取小区失败');
-          });
-      }
-      if (key === 'pXiaoquId') {
-        getParking_lotList(value)
-          .then(res => {
-            // 提取 lots 数组，确保是数组
-            const list = Array.isArray(res && res.lots) ? res.lots : [];
-            // 映射为下拉选项：label 用 pName，value 用 id（如果 id null，用 pName 备用）
-            const mapped = list.map(item => ({
-              label: item.pName || '', // 如果 pName null，用默认值防空
-              value: item.id != null ? item.id : item.pName || '', // 简化判断
-            }));
-            // 更新对应选项的 optionsValue
-            this.options.forEach(option => {
-              if (option.value === 'pWuyeFzr') {
-                // 注意：这里是停车场名称的下拉字段，根据你代码
-                option.optionsValue = mapped;
-              }
-            });
-          })
-          .catch(() => {
-            this.$modal.msgError('获取停车场失败');
           });
       }
     },
@@ -340,8 +356,17 @@ export default {
     /** 处理 Option 组件的搜索事件 */
     handleSearch(searchData) {
       // 合并搜索条件到查询参数
+      console.log('searchData', searchData);
 
-      this.getList(searchData);
+      // 将字段名从 *Name 映射为 *Id 再查询（仅对本次查询生效）
+      const { pianquName, jiequName, ...rest } = searchData || {};
+      const mapped = {
+        ...rest,
+        ...(pianquName !== undefined ? { pianquId: pianquName } : {}),
+        ...(jiequName !== undefined ? { jiequId: jiequName } : {}),
+      };
+
+      this.getList(mapped);
     },
     /** 处理 Option 组件的重置事件 */
     handleRest() {
@@ -359,141 +384,57 @@ export default {
     },
     /** 查看按钮操作 */
     handleCheck(row) {
+      console.log('row', row);
+
       // 获取完整数据
-      const id = row.id || this.ids;
-      getParking_lot(id)
+      const id = row.deptId || this.ids;
+      getXiaoquById(id)
         .then(response => {
           // 将数据绑定到 form 对象
           this.form = { ...response.data };
           // 打开对话框，设置为查看模式
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
-          this.formDialogData.dialogTitle = '查看停车场信息';
+          this.formDialogData.dialogTitle = '查看小区信息';
         })
         .catch(() => {
           // 如果获取失败，使用表格行数据
           this.form = { ...row };
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
-          this.formDialogData.dialogTitle = '查看停车场信息';
+          this.formDialogData.dialogTitle = '查看小区信息';
         });
     },
-    /** 新增按钮操作 - 由 dataTable 内部控制，这里保留用于其他逻辑 */
-    handleAdd() {
-      this.form = {};
-      this.formDialogData.dialogVisible = true;
-      this.formDialogData.dialogMode = 'add';
-      this.formDialogData.dialogTitle = '添加停车场';
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      // 获取完整数据
-      const id = row.id || this.ids;
-      getParking_lot(id)
-        .then(response => {
-          // 将数据绑定到 form 对象
-          this.form = { ...response.data };
-          // 打开对话框
-          this.formDialogData.dialogVisible = true;
-          this.formDialogData.dialogMode = 'edit';
-          this.formDialogData.dialogTitle = '修改停车场管理';
-        })
-        .catch(() => {
-          // 如果获取失败，使用表格行数据
-          this.form = { ...row };
-          this.formDialogData.dialogVisible = true;
-          this.formDialogData.dialogMode = 'edit';
-          this.formDialogData.dialogTitle = '修改停车场管理';
-        });
-    },
-    /** 提交按钮 - 由 dialog-save 事件触发 */
-    submitForm(formData) {
-      // formData 是从 FormDialog 组件传递过来的表单数据
-      const submitData = formData || this.form;
-      switch (submitData.pTypeName) {
-        case 1:
-          submitData.pType = 1;
-          submitData.pTypeName = '小区停车场';
-          break;
-        case 2:
-          submitData.pType = 2;
-          submitData.pTypeName = '商业停车场';
-          break;
-        case 3:
-          submitData.pType = 3;
-          submitData.pTypeName = '道路停车场';
-          break;
-        case 4:
-          submitData.pType = 4;
-          submitData.pTypeName = '单位停车场';
-          break;
-      }
 
-      if (submitData.id != null) {
-        // 修改操作
-        updateParking_lot(submitData)
-          .then(response => {
-            this.$modal.msgSuccess('修改成功');
-            this.formDialogData.dialogVisible = false;
-            this.getList();
-          })
-          .catch(() => {
-            this.$modal.msgError('修改失败');
-          });
-      } else {
-        // 新增操作
-        addParking_lot(submitData)
-          .then(response => {
-            this.$modal.msgSuccess('新增成功');
-            this.formDialogData.dialogVisible = false;
-            this.getList();
-          })
-          .catch(() => {
-            this.$modal.msgError('新增失败');
-          });
-      }
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id;
-      const pName = row.pName;
-      this.$modal
-        .confirm('是否确认删除停车场"' + pName + '"的数据项？')
-        .then(() => {
-          return delParking_lot(ids);
-        })
-        .then(() => {
-          this.getList();
-          this.$modal.msgSuccess('删除成功');
-        })
-        .catch(error => {
-          // 如果是取消操作，不显示错误
-          if (error !== 'cancel') {
-            this.$modal.msgError('删除失败');
-            console.error('删除失败:', error);
-          }
-        });
-    },
     /** 导出按钮操作 */
     handleExport() {
-      this.download(
-        'parking/parking_xiaoqu/export',
-        {
-          ...this.queryParams,
-        },
-        `停车场管理.xlsx`
-      );
+      this.download('parking/parking_xiaoqu/export', {}, `小区管理.xlsx`);
+    },
+    /** 新增按钮操作 */
+    handleAdd() {
+      // 重置表单
+      this.form = {
+        deptName: '',
+        pianquName: undefined, // 实际提交映射到 pianquId
+        parentName: undefined, // 实际提交映射到 jiequId
+        areaData: '',
+        carCount: '',
+        spaceCount: '',
+        gateCount: '0',
+        monitorCount: '0',
+        geomagnetismCount: '0',
+      };
+      // 打开对话框
+      this.formDialogData.dialogVisible = true;
+      this.formDialogData.dialogMode = 'add';
+      this.formDialogData.dialogTitle = '新增小区';
     },
     /** 处理表格顶部按钮点击 */
     handleButtonClick(button) {
-      console.log(button.value);
       // 注意：新增(add)操作已由 dataTable 组件内部控制，这里只处理其他按钮
       switch (button.value) {
         case 'add':
           this.handleAdd();
-          break;
-        case 'import':
-          this.$modal.msgInfo('导入功能待实现');
           break;
         case 'export':
           this.handleExport();
@@ -519,6 +460,94 @@ export default {
     handleDialogCancel() {
       // 关闭对话框
       this.formDialogData.dialogVisible = false;
+    },
+    /** 提交表单（新增/编辑） */
+    async submitForm(payload) {
+      console.log(payload);
+
+      try {
+        // 基础校验：按 formFields 动态生成必填校验（仅校验 required 且未禁用的字段）
+        const requiredFields = Array.isArray(this.formFields)
+          ? this.formFields
+              .filter(f => f && f.prop && f.required === true && f.disabled !== true)
+              .map(f => ({ prop: f.prop, label: f.label, type: f.type }))
+          : [];
+        for (const field of requiredFields) {
+          const value = payload[field.prop];
+          const isEmpty = value === undefined || value === null || value === '';
+          if (isEmpty) {
+            const msg = field.type === 'select' ? `请选择${field.label}` : `请输入${field.label}`;
+            this.$modal && this.$modal.msgWarning && this.$modal.msgWarning(msg);
+            return;
+          }
+        }
+        // 参数映射：将选择项名称字段映射为后端需要的 Id/Name 字段
+        // 取出下拉 label（名称）
+        const getLabelByValue = (propKey, value) => {
+          if (value === undefined || value === null || value === '') return '';
+          // 优先从 formFields 对应项的 optionsValue 里找
+          const ff = Array.isArray(this.formFields)
+            ? this.formFields.find(f => f && f.prop === propKey)
+            : null;
+          const list =
+            (ff && Array.isArray(ff.optionsValue) && ff.optionsValue) ||
+            // 其次从 options（顶部筛选）里找
+            (Array.isArray(this.options)
+              ? (this.options.find(o => o && o.value === propKey) || {}).optionsValue
+              : []) ||
+            [];
+          const found = Array.isArray(list)
+            ? list.find(item => String(item.value) === String(value))
+            : null;
+          return (found && found.label) || '';
+        };
+        const pianquIdVal = payload.pianquName;
+        const jiequIdVal = payload.jiequName;
+        const pianquNameLabel = getLabelByValue('pianquName', pianquIdVal);
+        const jiequNameLabel = getLabelByValue('jiequName', jiequIdVal);
+        const data = {
+          // 选择项为级联：界面上使用的是 pianquName/jiequName/deptName 三个 select
+          // 提交时映射为对应 Id 字段；若你的表单字段已经直接存的是 Id，可直接使用 payload 对应值
+          parentId: payload.jiequName,
+          deptName: payload.deptName,
+          pianquId: pianquIdVal,
+          pianquName: pianquNameLabel,
+          jiequId: jiequIdVal,
+          jiequName: jiequNameLabel,
+          address: payload.areaData,
+          carCount: payload.carCount,
+          spaceCount: payload.spaceCount,
+          gateCount: payload.gateCount,
+          monitorCount: payload.monitorCount,
+          geomagnetismCount: payload.geomagnetismCount,
+          isXiaoqu: 1,
+        };
+        // 负责人 fzrs：使用下拉选择的 leader（单选/多选均兼容）
+        const leaderValues = Array.isArray(payload.leader)
+          ? payload.leader
+          : payload.leader != null && payload.leader !== ''
+          ? [payload.leader]
+          : [];
+        if (leaderValues.length > 0) {
+          data.fzrs = leaderValues.map(id => ({
+            userId: Number(id) || id,
+          }));
+        }
+        if (this.formDialogData.dialogMode === 'add') {
+          await addCommunity(data);
+          this.$modal && this.$modal.msgSuccess && this.$modal.msgSuccess('新增成功');
+        } else {
+          // 预留编辑逻辑
+          // await updateCommunity(data);
+        }
+        // 关闭弹窗并刷新列表
+        this.formDialogData.dialogVisible = false;
+        this.queryParams.pageNum = 1;
+        this.getList();
+      } catch (error) {
+        console.error('提交失败', error);
+        this.$modal && this.$modal.msgError && this.$modal.msgError('提交失败，请稍后重试');
+      }
     },
   },
 };

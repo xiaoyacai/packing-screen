@@ -1,6 +1,6 @@
 <template>
   <div class="overview-cards">
-    <div v-for="(card, index) in cardsData" :key="index" class="card">
+    <div v-for="(card, index) in cards" :key="index" class="card">
       <img v-if="card.icon" :src="card.icon" :alt="card.title" @error="handleImageError" />
 
       <div class="card-content">
@@ -13,10 +13,22 @@
 
 <script>
 export default {
-  name: "OverviewCards",
+  name: 'OverviewCards',
+  props: {
+    stats: {
+      type: Object,
+      default: () => ({
+        parkingLotTotal: 0,
+        parkingSpaceTotal: 0,
+        senseDeviceTotal: 0,
+        workOrderTotal: 0,
+        workOrderDoneTotal: 0,
+      }),
+    },
+  },
   data() {
     // 动态获取图片URL - Vue 2 方式
-    const getImageUrl = (name) => {
+    const getImageUrl = name => {
       try {
         // Vue 2 中使用 require
         return require(`../../assets/icon_slices/${name}`);
@@ -29,46 +41,71 @@ export default {
     return {
       cardsData: [
         {
-          icon: getImageUrl("park.png"),
+          icon: getImageUrl('park.png'),
           fallbackIcon: null,
-          iconClass: "parking-lot",
-          title: "停车场总数",
-          value: "91个",
+          iconClass: 'parking-lot',
+          title: '停车场总数',
+          field: 'parkingLotTotal',
+          suffix: '个',
         },
         {
-          icon: getImageUrl("icon.png"),
+          icon: getImageUrl('icon.png'),
           fallbackIcon: null,
-          iconClass: "parking-space",
-          title: "停车位总数",
-          value: "1,642个",
+          iconClass: 'parking-space',
+          title: '停车位总数',
+          field: 'parkingSpaceTotal',
+          suffix: '个',
         },
         {
-          icon: getImageUrl("ground.png"),
+          icon: getImageUrl('ground.png'),
           fallbackIcon: null,
-          iconClass: "device",
-          title: "地磁设备总数",
-          value: "1,642个",
+          iconClass: 'device',
+          title: '地磁设备总数',
+          field: 'senseDeviceTotal',
+          suffix: '个',
         },
         {
-          icon: getImageUrl("notice.png"),
+          icon: getImageUrl('notice.png'),
           fallbackIcon: null,
-          iconClass: "alarm",
-          title: "告警工单总数",
-          value: "1,642个",
+          iconClass: 'alarm',
+          title: '告警工单总数',
+          field: 'workOrderTotal',
+          suffix: '个',
         },
         {
-          icon: getImageUrl("ticket.png"),
+          icon: getImageUrl('ticket.png'),
           fallbackIcon: null,
-          iconClass: "processed",
-          title: "已处置工单总数",
-          value: "1,642个",
+          iconClass: 'processed',
+          title: '已处置工单总数',
+          field: 'workOrderDoneTotal',
+          suffix: '个',
         },
       ],
     };
   },
+  computed: {
+    cards() {
+      const formatNumber = value => {
+        const num = Number(value);
+        if (Number.isNaN(num)) {
+          return value !== undefined && value !== null && value !== '' ? value : '--';
+        }
+        return num.toLocaleString('zh-CN');
+      };
+      return this.cardsData.map(card => {
+        const rawValue = this.stats && card.field ? this.stats[card.field] : card.value;
+        const formatted = formatNumber(rawValue);
+        const value = formatted === '--' ? formatted : `${formatted}${card.suffix || ''}`;
+        return {
+          ...card,
+          value,
+        };
+      });
+    },
+  },
   methods: {
     handleImageError(event) {
-      console.warn("图片加载失败:", event.target.src);
+      console.warn('图片加载失败:', event.target.src);
       // 可以在这里添加错误处理逻辑
     },
   },
@@ -79,25 +116,24 @@ export default {
 .overview-cards {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 11px;
-  margin-bottom: 10px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .card {
-  background: white;
-  border-radius: 8px;
-  padding: 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 22px 18px;
   display: flex;
   align-items: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 24px rgba(15, 34, 58, 0.08);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 img {
-  width: 55px;
-
+  width: 48px;
   object-fit: contain;
-  margin-right: 15px;
+  margin-right: 18px;
 }
 .card-image {
   width: 30px;
@@ -112,7 +148,7 @@ img {
 
 .card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 14px 28px rgba(15, 34, 58, 0.12);
 }
 
 .card-icon {
@@ -155,15 +191,15 @@ img {
 }
 
 .card-title {
-  font-size: 18px;
-  font-weight: 400;
-  color: #333333;
-  margin-bottom: 5px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #4b5563;
+  margin-bottom: 6px;
 }
 
 .card-value {
-  font-size: 24px;
-  font-weight: 400;
-  color: #333333;
+  font-size: 28px;
+  font-weight: 600;
+  color: #111827;
 }
 </style>
