@@ -19,8 +19,8 @@
 
       <!-- 动态列 -->
       <el-table-column
-        v-for="column in columns"
-        :key="column.prop"
+        v-for="(column, colIndex) in columns"
+        :key="(column.prop || column.label || 'col') + '_' + colIndex"
         :label="column.label"
         :prop="column.prop"
         :align="column.align || 'center'"
@@ -28,7 +28,17 @@
         :min-width="column.minWidth"
         :fixed="column.fixed"
         :formatter="column.formatter"
-      />
+      >
+        <template slot-scope="scope">
+          <!-- 允许父组件通过具名插槽自定义单元格：slot 名称为 column-<prop> -->
+          <slot
+            :name="'column-' + (column.prop || '')"
+            :row="scope.row"
+            :index="scope.$index"
+            :column="column"
+          >{{ scope.row[column.prop] }}</slot>
+        </template>
+      </el-table-column>
 
       <!-- 操作列 -->
       <el-table-column
@@ -41,16 +51,18 @@
         <template slot-scope="scope">
           <slot name="operations" :row="scope.row" :index="scope.$index"></slot>
           <el-button
+            v-if="permission.edit !== true"
             size="mini"
             type="text"
-            @click="handleClick(scope.row,'edit')"
-            v-hasPermi="['parking:parking_lot:edit']"
+            @click="handleClick(scope.row, 'edit')"
+            v-hasPermi="[permission.edit]"
           >修改</el-button>
           <el-button
+            v-if="permission.edit !== true"
             size="mini"
             type="text"
-            @click="handleClick(scope.row,'delete')"
-            v-hasPermi="['parking:parking_lot:remove']"
+            @click="handleClick(scope.row, 'delete')"
+            v-hasPermi="[permission.delete]"
             style="color: #f56c6c;"
           >删除</el-button>
         </template>
@@ -79,20 +91,26 @@
       @cancel="handleDialogCancel"
       @close="handleDialogCancel"
       @input="handleFormInput"
+      @select-open="handleSelectOpen"
+      @field-change="handleFieldChange"
     />
   </div>
 </template>
 
 <script>
-import Pagination from "@/components/Pagination";
-import FormDialog from "../components/formDialog.vue";
+import Pagination from '@/components/Pagination';
+import FormDialog from '../components/formDialog.vue';
 export default {
-  name: "ParkingDataTable",
+  name: 'ParkingDataTable',
   components: {
     Pagination,
     FormDialog,
   },
   props: {
+    permission: {
+      type: Object,
+      default: () => {},
+    },
     options: {
       type: Array,
       default: () => [],
@@ -178,29 +196,39 @@ export default {
   },
 
   methods: {
+    handleSelectOpen(field) {
+      console.log('datatable', field);
+
+      this.$emit('select-open', field);
+    },
+    handleFieldChange(field) {
+      console.log(field);
+
+      this.$emit('field-change', field);
+    },
     // 处理选择变化
     handleSelectionChange(selection) {
-      this.$emit("selection-change", selection);
+      this.$emit('selection-change', selection);
     },
 
     // 处理分页
     handlePagination(data) {
-      this.$emit("pagination", data);
+      this.$emit('pagination', data);
     },
     // 处理按钮点击
     handleButtonClick(button) {
       // 触发事件通知父组件（对于不需要弹窗的按钮，如导入、导出等）
-      this.$emit("button-click", button);
+      this.$emit('button-click', button);
     },
 
     // 处理删除
     handleDelete(row) {
-      this.$emit("delete", row);
+      this.$emit('delete', row);
     },
     // 处理编辑
     handleEdit(row) {
       // 触发事件通知父组件
-      this.$emit("edit", row);
+      this.$emit('edit', row);
     },
     // 处理点击
     handleClick(row, type) {
@@ -208,14 +236,14 @@ export default {
     },
     // 处理表单输入变化
     handleFormInput(formData) {
-      this.$emit("update:dialogForm", formData);
+      this.$emit('update:dialogForm', formData);
     },
     // 处理对话框保存
     handleDialogSave(formData) {
       // 接收 FormDialog 传递的表单数据，并传递给父组件
       // 如果 FormDialog 传递了数据，使用它；否则使用 dialogForm
       const data = formData || this.dialogForm;
-      this.$emit("dialog-save", data);
+      this.$emit('dialog-save', data);
     },
     // 处理对话框取消
     handleDialogCancel() {
@@ -223,7 +251,7 @@ export default {
       if (this.formDialogData) {
         this.formDialogData.dialogVisible = false;
       }
-      this.$emit("dialog-cancel");
+      this.$emit('dialog-cancel');
     },
   },
 };
@@ -234,4 +262,3 @@ export default {
   width: 100%;
 }
 </style>
-
