@@ -39,7 +39,7 @@
 </template>
 
 <script>
-import { getPianquList, getMonitorById, listCarInout } from '@/api/parking/parking_lot';
+import { getPianquList, getMonitorById, listCars } from '@/api/parking/parking_lot';
 import Option from '../components/option.vue';
 import DataTable from '../components/dataTable.vue';
 
@@ -307,7 +307,7 @@ export default {
         pageSize: this.queryParams.pageSize,
         ...data,
       };
-      listCarInout(params).then(response => {
+      listCars(params).then(response => {
         this.parking_lotList = response.rows;
         this.total = response.total;
         this.loading = false;
@@ -371,7 +371,7 @@ export default {
     },
     /** 导出按钮操作 */
     handleExport() {
-      this.download('parking/parking_geomagnetism/export', {}, `地磁设备xlsx`);
+      this.download('parking/parking_geomagnetism/export', {}, `车辆管理xlsx`);
     },
     /** 处理表格顶部按钮点击 */
     handleButtonClick(button) {

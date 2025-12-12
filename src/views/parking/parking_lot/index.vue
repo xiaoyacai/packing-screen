@@ -293,6 +293,69 @@ export default {
     this.getList();
   },
   methods: {
+    // 工具方法：给表单字段设置 optionsValue
+    setFormFieldOptions(prop, options) {
+      const field = this.formFields.find(f => f.prop === prop);
+      if (field) {
+        this.$set(field, 'optionsValue', Array.isArray(options) ? options : []);
+      }
+    },
+    // 表单弹窗 - 加载片区列表（optionsValue 的 value 统一用字符串 id）
+    async loadFormPianquOptions(rootId = 100) {
+      try {
+        const res = await getPianquList(rootId);
+        const list = Array.isArray(res && res.data) ? res.data : [];
+        const mapped = list.map(item => ({
+          label: item.deptName,
+          value: String(
+            item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName
+          ),
+        }));
+        this.setFormFieldOptions('pPianquId', mapped);
+      } catch (e) {
+        console.error('加载片区列表失败:', e);
+      }
+    },
+    // 表单弹窗 - 加载街区列表
+    async loadFormJiequOptions(parentId) {
+      if (!parentId) {
+        this.setFormFieldOptions('pJiequId', []);
+        return;
+      }
+      try {
+        const res = await getPianquList(parentId);
+        const list = Array.isArray(res && res.data) ? res.data : [];
+        const mapped = list.map(item => ({
+          label: item.deptName,
+          value: String(
+            item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName
+          ),
+        }));
+        this.setFormFieldOptions('pJiequId', mapped);
+      } catch (e) {
+        console.error('加载居民区/街区列表失败:', e);
+      }
+    },
+    // 表单弹窗 - 加载小区列表
+    async loadFormXiaoquOptions(parentId) {
+      if (!parentId) {
+        this.setFormFieldOptions('pXiaoquId', []);
+        return;
+      }
+      try {
+        const res = await getPianquList(parentId);
+        const list = Array.isArray(res && res.data) ? res.data : [];
+        const mapped = list.map(item => ({
+          label: item.deptName,
+          value: String(
+            item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName
+          ),
+        }));
+        this.setFormFieldOptions('pXiaoquId', mapped);
+      } catch (e) {
+        console.error('加载小区列表失败:', e);
+      }
+    },
     // 下拉展开时按需加载远程选项
     handleSelectOpen(option) {
       console.log('parking', option);
@@ -448,6 +511,10 @@ export default {
       this.formDialogData.dialogVisible = true;
       this.formDialogData.dialogMode = 'add';
       this.formDialogData.dialogTitle = '添加停车场';
+      // 初始化级联下拉：预先加载片区列表，清空下级
+      this.loadFormPianquOptions(100);
+      this.setFormFieldOptions('pJiequId', []);
+      this.setFormFieldOptions('pXiaoquId', []);
     },
     /** 修改按钮操作 */
     handleUpdate(row) {
@@ -457,10 +524,31 @@ export default {
         .then(response => {
           // 将数据绑定到 form 对象
           this.form = { ...response.data };
+          // 将 id 字段统一转为字符串，保证与下拉选项 value 类型一致，匹配到正确的 label
+          if (this.form.pPianquId != null) {
+            this.form.pPianquId = String(this.form.pPianquId);
+          }
+          if (this.form.pJiequId != null) {
+            this.form.pJiequId = String(this.form.pJiequId);
+          }
+          if (this.form.pXiaoquId != null) {
+            this.form.pXiaoquId = String(this.form.pXiaoquId);
+          }
           // 打开对话框
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'edit';
           this.formDialogData.dialogTitle = '修改停车场管理';
+          // 根据已有值初始化级联下拉选项，确保下拉显示名称但提交使用 id
+          const { pPianquId, pJiequId } = this.form;
+          this.loadFormPianquOptions(100).then(() => {
+            if (pPianquId) {
+              this.loadFormJiequOptions(pPianquId).then(() => {
+                if (pJiequId) {
+                  this.loadFormXiaoquOptions(pJiequId);
+                }
+              });
+            }
+          });
         })
         .catch(() => {
           // 如果获取失败，使用表格行数据

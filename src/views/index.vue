@@ -719,7 +719,7 @@ export default {
 
 <style scoped lang="scss">
 .app-container.home {
-  padding: 24px 26px 30px;
+  padding: 14px 26px 30px;
   background: #f5f7ff;
   min-height: 100vh;
 }

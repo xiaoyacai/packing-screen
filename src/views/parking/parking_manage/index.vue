@@ -351,9 +351,18 @@ export default {
     /** 处理 Option 组件的搜索事件 */
     handleSearch(searchData) {
       // 合并搜索条件到查询参数
-      const { lotType, ...rest } = searchData || {};
+      const { lotType, inTime, pianquName, jiequName, xiaoquName, ...rest } = searchData || {};
+
       const mapped = {
         ...rest,
+        // 进场时间：将 daterange 的数组拆分为后端需要的 startTime / endTime
+        ...(Array.isArray(inTime) && inTime.length === 2
+          ? { startTime: inTime[0], endTime: inTime[1] }
+          : {}),
+        // 片区/街区/小区：名称字段改为对应 Id 字段传给后端
+        ...(pianquName !== undefined && pianquName !== '' ? { pianquId: pianquName } : {}),
+        ...(jiequName !== undefined && jiequName !== '' ? { jiequId: jiequName } : {}),
+        ...(xiaoquName !== undefined && xiaoquName !== '' ? { xiaoquId: xiaoquName } : {}),
         ...(lotType !== undefined && lotType !== ''
           ? { lotId: typeof lotType === 'string' ? Number(lotType) : lotType }
           : {}),

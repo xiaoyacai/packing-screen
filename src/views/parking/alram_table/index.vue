@@ -137,7 +137,20 @@ export default {
         { label: '物业负责人', prop: 'fzrName', align: 'center' },
         { label: '联系方式', prop: 'fzrPhone', align: 'center' },
         { label: '处置是否超时', prop: 'timeLimit', align: 'center' },
-        { label: '工单状态', prop: 'eventResults', align: 'center' },
+        {
+          label: '工单状态',
+          prop: 'eventResults',
+          align: 'center',
+          formatter: row => {
+            const value = row && row.eventResults;
+            const map = {
+              0: '未处置',
+              1: '处置中',
+              2: '已处置',
+            };
+            return map[String(value)] || value || '';
+          },
+        },
       ],
       buttons: [
         {

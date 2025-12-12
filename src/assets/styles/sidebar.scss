@@ -81,7 +81,7 @@
     .submenu-title-noDropdown,
     .el-submenu__title {
       &:hover {
-        background-color: rgba(0, 0, 0, 0.06) !important;
+        //    background-color: rgba(0, 0, 0, 0.06) !important;
       }
     }
 
@@ -94,7 +94,7 @@
       min-width: $base-sidebar-width !important;
 
       &:hover {
-        background-color: rgba(0, 0, 0, 0.06) !important;
+        // background-color: rgba(0, 0, 0, 0.06) !important;
       }
     }
 
@@ -110,12 +110,11 @@
     /* 强制侧边栏文字为白色，选中背景为 #1b5bae */
     .el-menu-item,
     .el-submenu__title {
-      color: #ffffff !important;
+      color: #000000 !important;
     }
 
     .el-menu-item.is-active,
     .el-submenu.is-active > .el-submenu__title {
-      background-color: #1b5bae !important;
       color: #ffffff !important;
     }
   }
@@ -213,7 +212,7 @@
   .el-menu-item {
     &:hover {
       // you can use $subMenuHover
-      background-color: rgba(0, 0, 0, 0.06) !important;
+      //  background-color: rgba(0, 0, 0, 0.06) !important;
     }
   }
 
@@ -245,19 +244,17 @@
     .el-submenu__title:hover,
     .nest-menu .el-submenu > .el-submenu__title:hover,
     .el-submenu .el-menu-item:hover {
-      background-color: rgba(27, 91, 174, 0.15) !important;
+      //  background-color: rgba(27, 91, 174, 0.15) !important;
     }
 
     /* 选中背景：#1b5bae，保持文字白色 */
     .el-menu-item.is-active,
     .el-submenu.is-active > .el-submenu__title {
-      background-color: #1b5bae !important;
-      color: #ffffff !important;
+      color: #58a7fc !important;
     }
     /* 选中时悬浮不改变背景 */
     .el-menu-item.is-active:hover,
     .el-submenu.is-active > .el-submenu__title:hover {
-      background-color: #1b5bae !important;
     }
 
     /* 覆盖 theme-dark 嵌套菜单的旧 hover/background */
@@ -265,7 +262,7 @@
     & .theme-dark .el-submenu .el-menu-item {
       background-color: transparent !important;
       &:hover {
-        background-color: rgba(27, 91, 174, 0.15) !important;
+        //  background-color: rgba(27, 91, 174, 0.15) !important;
       }
     }
   }

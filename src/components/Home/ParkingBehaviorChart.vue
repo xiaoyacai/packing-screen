@@ -169,6 +169,17 @@ export default {
         this.initChart();
       }
       if (!this.chart) return;
+      // 根据屏幕宽度动态缩小饼状图的半径（笔记本等中等屏幕下面积更小）
+      let outerRadius = '72%';
+      // 同时根据屏幕宽度调整饼图标签字体大小
+      let labelFontSize = 12;
+      if (typeof window !== 'undefined' && window.innerWidth <= 1440) {
+        outerRadius = '64%';
+        labelFontSize = 10;
+        if (window.innerWidth <= 1024) {
+          labelFontSize = 10;
+        }
+      }
       const seriesData = stats.map(item => ({
         value: item.value,
         name: item.label,
@@ -178,6 +189,13 @@ export default {
         {
           series: [
             {
+              ...this.chartOption.series[0],
+              radius: ['0%', outerRadius],
+              label: {
+                ...this.chartOption.series[0].label,
+                fontSize: labelFontSize,
+                lineHeight: labelFontSize + 3,
+              },
               data: seriesData,
             },
           ],
@@ -216,6 +234,7 @@ export default {
 }
 
 .chart-left {
+  width: 80%;
   flex: 1;
   display: flex;
   justify-content: center;
@@ -232,7 +251,8 @@ export default {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: 10px;
+  width: 20%;
 }
 
 .legend-item {
@@ -297,7 +317,7 @@ export default {
     height: 220px;
   }
   .chart-container {
-    width: 90%;
+    width: 100%;
   }
   .chart-content {
     height: 140px;
@@ -310,7 +330,7 @@ export default {
     gap: 8px;
   }
   .chart-right {
-    gap: 0;
+    gap: 5px;
   }
 }
 </style>

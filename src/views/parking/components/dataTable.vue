@@ -36,7 +36,18 @@
             :row="scope.row"
             :index="scope.$index"
             :column="column"
-          >{{ scope.row[column.prop] }}</slot>
+          >
+            {{
+            column.formatter
+            ? column.formatter(
+            scope.row,
+            column,
+            scope.row[column.prop],
+            scope.$index
+            )
+            : scope.row[column.prop]
+            }}
+          </slot>
         </template>
       </el-table-column>
 

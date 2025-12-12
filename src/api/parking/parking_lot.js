@@ -233,3 +233,11 @@ export function addCommunity(data) {
     data,
   });
 }
+//车辆管理
+export function listCars(params) {
+  return request({
+    url: "/parking/parking_car/list",
+    method: "get",
+    params,
+  });
+}

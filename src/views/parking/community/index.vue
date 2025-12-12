@@ -64,7 +64,7 @@ export default {
   data() {
     return {
       permission: {
-        add: 'parking:parking_xiaoqu:add',
+        query: 'parking:parking_xiaoqu:query',
         edit: true,
       },
       options: [
@@ -96,13 +96,6 @@ export default {
         { label: '登记车辆数', prop: 'carCount', align: 'center' },
       ],
       buttons: [
-        {
-          value: 'add',
-          label: '新增',
-          icon: 'el-icon-plus',
-          plain: true,
-          permission: ['parking:parking_xiaoqu:export'],
-        },
         {
           value: 'export',
           label: '导出',

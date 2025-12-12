@@ -323,9 +323,15 @@ export default {
     /** 处理 Option 组件的搜索事件 */
     handleSearch(searchData) {
       // 合并搜索条件到查询参数
-      const { lotType, ...rest } = searchData || {};
+      const { lotType, pianquName, jiequName, xiaoquName, ...rest } = searchData || {};
+
       const mapped = {
         ...rest,
+        // 片区/街区/小区：传后端需要的 pianquId/jiequId/xiaoquId
+        ...(pianquName !== undefined && pianquName !== '' ? { pianquId: pianquName } : {}),
+        ...(jiequName !== undefined && jiequName !== '' ? { jiequId: jiequName } : {}),
+        ...(xiaoquName !== undefined && xiaoquName !== '' ? { xiaoquId: xiaoquName } : {}),
+        // 停车场：保持原有 lotType -> lotId 的映射
         ...(lotType !== undefined && lotType !== ''
           ? { lotId: typeof lotType === 'string' ? Number(lotType) : lotType }
           : {}),
