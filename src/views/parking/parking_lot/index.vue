@@ -1,46 +1,19 @@
 <template>
   <div class="app-container">
-    <Option
-      :options="options"
-      @search="handleSearch"
-      @rest="handleRest"
-      @select-open="handleSelectOpen"
-      @field-change="handleFieldChange"
-      :permission="permission"
-    />
-    <DataTable
-      :table-data="parking_lotList"
-      :loading="loading"
-      :columns="tableColumns"
-      :total="total"
-      :current-page="queryParams.pageNum"
-      :page-size="queryParams.pageSize"
-      @selection-change="handleSelectionChange"
-      @edit="handleUpdate"
-      :dialog-form="form"
-      @delete="handleDelete"
-      @pagination="handlePagination"
-      @button-click="handleButtonClick"
-      :buttons="buttons"
-      :form-fields="formFields"
-      :form-rules="rules"
-      :options="options"
-      @dialog-save="handleDialogSave"
-      @dialog-cancel="handleDialogCancel"
-      :form-dialog-data="formDialogData"
-      :permission="permission"
-      @select-open="handleSelectOpen"
-      @field-change="handleFieldChange"
-    >
+    <Option :options="options" @search="handleSearch" @rest="handleRest" @select-open="handleSelectOpen"
+      @field-change="handleFieldChange" :permission="permission" />
+    <DataTable :table-data="parking_lotList" :loading="loading" :columns="tableColumns" :total="total"
+      :current-page="queryParams.pageNum" :page-size="queryParams.pageSize" @selection-change="handleSelectionChange"
+      @edit="handleUpdate" :dialog-form="form" @delete="handleDelete" @pagination="handlePagination"
+      @button-click="handleButtonClick" :buttons="buttons" :form-fields="formFields" :form-rules="rules"
+      :options="options" @dialog-save="handleDialogSave" @dialog-cancel="handleDialogCancel"
+      :form-dialog-data="formDialogData" :permission="permission" @select-open="handleSelectOpen"
+      @field-change="handleFieldChange">
       <!-- 序号列：使用内置索引（scope.$index 从 0 开始，+1 显示） -->
       <template slot="column-_index" slot-scope="{ index }">{{ index + 1 }}</template>
       <template slot="operations" slot-scope="{ row }">
-        <el-button
-          size="mini"
-          type="text"
-          @click="handleCheck(row)"
-          v-hasPermi="['parking:parking_lot:check']"
-        >查看</el-button>
+        <el-button size="mini" type="text" @click="handleCheck(row)"
+          v-hasPermi="['parking:parking_lot:check']">查看</el-button>
       </template>
     </DataTable>
   </div>
@@ -325,6 +298,8 @@ export default {
       try {
         const res = await getPianquList(parentId);
         const list = Array.isArray(res && res.data) ? res.data : [];
+        console.log(list, 'list');
+
         const mapped = list.map(item => ({
           label: item.deptName,
           value: String(
@@ -383,18 +358,28 @@ export default {
     },
     // 接收子组件下拉变更，更新查询参数（如需即选即查可在此触发 getList）
     handleFieldChange({ key, value }) {
+      console.log('parking2', key, value);
       this.$set(this.queryParams, key, value);
       if (key === 'pPianquId') {
         getPianquList(value)
           .then(res => {
             const list = Array.isArray(res && res.data) ? res.data : [];
+            console.log(list, 'list');
+
             const mapped = list.map(item => ({
               label: item.deptName,
               value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
             }));
+            console.log(mapped, 'mapped');
+
             this.options.forEach(option => {
               if (option.value === 'pJiequId') {
                 option.optionsValue = mapped;
+              }
+            });
+            this.formFields.forEach(field => {
+              if (field.prop === 'pJiequId') {
+                field.optionsValue = mapped;
               }
             });
           })
@@ -413,6 +398,11 @@ export default {
             this.options.forEach(option => {
               if (option.value === 'pXiaoquId') {
                 option.optionsValue = mapped;
+              }
+            });
+            this.formFields.forEach(field => {
+              if (field.prop === 'pXiaoquId') {
+                field.optionsValue = mapped;
               }
             });
           })
@@ -435,6 +425,11 @@ export default {
               if (option.value === 'pWuyeFzr') {
                 // 注意：这里是停车场名称的下拉字段，根据你代码
                 option.optionsValue = mapped;
+              }
+            });
+            this.formFields.forEach(field => {
+              if (field.prop === 'pWuyeFzr') {
+                field.optionsValue = mapped;
               }
             });
           })

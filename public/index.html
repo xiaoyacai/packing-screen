@@ -23,6 +23,8 @@
             token = m ? decodeURIComponent(m[1]) : "";
           }
           console.log("[SSO] bootstrap: extracted token =", token || "(empty)");
+          // Expose whether the incoming URL contained token for the Vue app (Vuex) to consume.
+          window.__SSO_URL_HAS_TOKEN__ = !!token;
           window.__SSO_AWAIT__ = null;
           var ssoUrl =
             "/prod-api/sso/login" +

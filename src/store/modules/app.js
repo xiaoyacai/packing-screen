@@ -7,7 +7,9 @@ const state = {
     hide: false
   },
   device: 'desktop',
-  size: Cookies.get('size') || 'medium'
+  size: Cookies.get('size') || 'medium',
+  // Whether the incoming URL (initial page load) contained an SSO `token` param.
+  ssoUrlHasToken: false
 }
 
 const mutations = {
@@ -37,6 +39,9 @@ const mutations = {
   },
   SET_SIDEBAR_HIDE: (state, status) => {
     state.sidebar.hide = status
+  },
+  SET_SSO_URL_HAS_TOKEN: (state, status) => {
+    state.ssoUrlHasToken = !!status
   }
 }
 
@@ -55,6 +60,9 @@ const actions = {
   },
   toggleSideBarHide({ commit }, status) {
     commit('SET_SIDEBAR_HIDE', status)
+  },
+  setSsoUrlHasToken({ commit }, status) {
+    commit('SET_SSO_URL_HAS_TOKEN', status)
   }
 }
 

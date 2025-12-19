@@ -1,10 +1,10 @@
 <template>
-  <div :class="classObj" class="app-wrapper" :style="{'--current-color': theme}">
-    <div v-if="device==='mobile'&&sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
+  <div :class="classObj" class="app-wrapper" :style="{ '--current-color': theme }">
+    <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
     <sidebar v-if="!sidebar.hide" class="sidebar-container" />
-    <div :class="{hasTagsView:needTagsView,sidebarHide:sidebar.hide}" class="main-container">
-      <div :class="{'fixed-header':fixedHeader}">
-        <!-- <navbar @setLayout="setLayout" /> -->
+    <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
+      <div v-if="!ssoUrlHasToken" :class="{ 'fixed-header': fixedHeader }">
+        <navbar @setLayout="setLayout" />
         <!-- <tags-view v-if="needTagsView" /> -->
       </div>
       <app-main />
@@ -37,6 +37,7 @@ export default {
       device: state => state.app.device,
       needTagsView: state => state.settings.tagsView,
       fixedHeader: state => state.settings.fixedHeader,
+      ssoUrlHasToken: state => state.app.ssoUrlHasToken,
     }),
     classObj() {
       // PC 端：侧边栏始终处于展开状态，禁止收缩
@@ -116,3 +117,4 @@ export default {
   width: 100%;
 }
 </style>
+

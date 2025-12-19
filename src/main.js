@@ -89,6 +89,13 @@ Vue.config.productionTip = false;
 // 在应用启动前，若存在 SSO 预登录 Promise，则等待其完成（由 public/index.html 注入）
 (async function bootstrap() {
   try {
+    // Initialize Vuex flag for whether the incoming URL contained SSO token.
+    try {
+      store.dispatch(
+        "app/setSsoUrlHasToken",
+        !!(window && window.__SSO_URL_HAS_TOKEN__)
+      );
+    } catch (e) {}
     if (
       window &&
       window.__SSO_AWAIT__ &&

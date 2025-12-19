@@ -9,7 +9,7 @@ const CompressionPlugin = require("compression-webpack-plugin");
 
 const name = process.env.VUE_APP_TITLE || "东明路街道智慧停车系统"; // 网页标题
 
-const baseUrl = "http://192.168.3.166:8835/"; // 后端接口
+const baseUrl = "http://192.168.3.182:8835/"; // 后端接口
 
 const port = process.env.port || process.env.npm_config_port || 8080; // 端口
 

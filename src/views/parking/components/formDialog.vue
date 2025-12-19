@@ -1,75 +1,34 @@
 <template>
-  <el-dialog
-    :title="title"
-    :visible.sync="dialogVisible"
-    width="800px"
-    :append-to-body="appendToBody"
-    :close-on-click-modal="closeOnClickModal"
-    @close="handleClose"
-    class="form-dialog"
-  >
+  <el-dialog :title="title" :visible.sync="dialogVisible" width="800px" :append-to-body="appendToBody"
+    :close-on-click-modal="closeOnClickModal" @close="handleClose" class="form-dialog">
     <div class="dialog-content">
-      <el-form :model="form" :rules="dynamicRules" ref="formRef" label-position="top">
+      <el-form :model="form" :rules="dynamicRules" ref="formRef" label-position="top" :validate-on-rule-change="false">
         <el-row :gutter="20">
-          <el-col
-            v-for="(field, index) in formFields"
-            :key="field.prop + '-' + index"
-            :span="field.span || 24"
-          >
-            <el-form-item
-              v-if="field.type === 'input'"
-              :label="field.label"
-              :prop="field.prop"
-              :required="field.required"
-            >
-              <el-input
-                v-model="form[field.prop]"
-                :placeholder="field.placeholder"
-                :disabled="field.disabled || mode === 'view'"
-              />
+          <el-col v-for="(field, index) in formFields" :key="field.prop + '-' + index" :span="field.span || 24">
+            <el-form-item v-if="field.type === 'input'" :label="field.label" :prop="field.prop"
+              :required="field.required">
+              <el-input v-model="form[field.prop]" :placeholder="field.placeholder"
+                :disabled="field.disabled || mode === 'view'" />
             </el-form-item>
 
-            <el-form-item
-              v-else-if="field.type === 'select'"
-              :label="field.label"
-              :prop="field.prop"
-              :required="field.required"
-            >
-              <el-select
-                v-model="form[field.prop]"
-                :placeholder="field.placeholder"
-                :disabled="field.disabled || mode === 'view'"
-                style="width: 100%"
+            <el-form-item v-else-if="field.type === 'select'" :label="field.label" :prop="field.prop"
+              :required="field.required">
+              <el-select v-model="form[field.prop]" :placeholder="field.placeholder"
+                :disabled="field.disabled || mode === 'view'" style="width: 100%"
                 @input="handleSelectChange(field.prop, $event, field)"
-                @visible-change="handleSelectVisibleChange(field, $event)"
-                :filterable="true"
-                :multiple="!!field.multiple"
-                :collapse-tags="!!field.multiple"
-                :collapse-tags-tooltip="!!field.multiple"
-              >
-                <el-option
-                  v-for="(item, optIndex) in getFieldOptions(field)"
-                  :key="(item.value || item.label || 'opt') + '_' + optIndex"
-                  :label="item.label"
-                  :value="item.value"
-                />
+                @visible-change="handleSelectVisibleChange(field, $event)" :filterable="true"
+                :multiple="!!field.multiple" :collapse-tags="!!field.multiple"
+                :collapse-tags-tooltip="!!field.multiple">
+                <el-option v-for="(item, optIndex) in getFieldOptions(field)"
+                  :key="(item.value || item.label || 'opt') + '_' + optIndex" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
 
-            <el-form-item
-              v-else-if="field.type === 'phone'"
-              :label="field.label"
-              :prop="field.prop"
-              :required="field.required"
-            >
-              <el-input
-                v-model="form[field.prop]"
-                type="tel"
-                :placeholder="field.placeholder || '请输入电话号码'"
-                :maxlength="field.maxlength || 11"
-                :show-word-limit="field.showWordLimit"
-                :disabled="field.disabled || mode === 'view'"
-              />
+            <el-form-item v-else-if="field.type === 'phone'" :label="field.label" :prop="field.prop"
+              :required="field.required">
+              <el-input v-model="form[field.prop]" type="tel" :placeholder="field.placeholder || '请输入电话号码'"
+                :maxlength="field.maxlength || 11" :show-word-limit="field.showWordLimit"
+                :disabled="field.disabled || mode === 'view'" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -214,10 +173,15 @@ export default {
       immediate: true,
       handler(newVal) {
         this.dialogVisible = newVal;
-        // 当对话框打开时，重新同步表单数据
-        if (newVal && this.value && Object.keys(this.value).length > 0) {
+        // 当对话框打开时，重新同步表单数据，并清除可能存在的校验提示
+        if (newVal) {
           this.$nextTick(() => {
-            this.form = { ...this.value };
+            // 即使 value 为空，也将 form 同步为 value（保持一致性），然后清除校验提示
+            this.form = this.value && Object.keys(this.value).length > 0 ? { ...this.value } : { ...this.value };
+            // 清除表单残留的校验信息，避免打开对话框即显示必填错误
+            if (this.$refs.formRef && typeof this.$refs.formRef.clearValidate === 'function') {
+              this.$refs.formRef.clearValidate();
+            }
           });
         }
       },
@@ -359,8 +323,8 @@ export default {
 ::v-deep .el-input {
   width: 100%;
 }
+
 ::v-deep .el-input.is-disabled .el-input__inner {
   color: #797979;
 }
 </style>
-
