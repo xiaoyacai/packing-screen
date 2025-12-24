@@ -266,6 +266,28 @@ export default {
     this.getList();
   },
   methods: {
+    // Ensure a select field can display its label even when options are not fully loaded yet.
+    // This keeps `form[prop]` as id, but adds `{label, value}` into the options list for display.
+    ensureFormSelectOption(prop, value, label) {
+      if (value == null || value === '') return;
+      const valueStr = String(value);
+      const field = this.formFields.find(f => f.prop === prop);
+      if (!field) return;
+      const options = Array.isArray(field.optionsValue) ? field.optionsValue : [];
+      const exists = options.some(opt => opt && String(opt.value) === valueStr);
+      if (exists) return;
+      const displayLabel = label != null && label !== '' ? String(label) : valueStr;
+      this.$set(field, 'optionsValue', [{ label: displayLabel, value: valueStr }, ...options]);
+    },
+    // Normalize these three id fields to string so they match `<el-option :value>` types.
+    normalizeRegionIdsToString() {
+      if (!this.form) return;
+      ['pPianquId', 'pJiequId', 'pXiaoquId'].forEach(key => {
+        if (this.form[key] != null) {
+          this.form[key] = String(this.form[key]);
+        }
+      });
+    },
     // 工具方法：给表单字段设置 optionsValue
     setFormFieldOptions(prop, options) {
       const field = this.formFields.find(f => f.prop === prop);
@@ -285,6 +307,7 @@ export default {
           ),
         }));
         this.setFormFieldOptions('pPianquId', mapped);
+        this.ensureFormSelectOption('pPianquId', this.form && this.form.pPianquId, this.form && this.form.pPianquName);
       } catch (e) {
         console.error('加载片区列表失败:', e);
       }
@@ -307,6 +330,7 @@ export default {
           ),
         }));
         this.setFormFieldOptions('pJiequId', mapped);
+        this.ensureFormSelectOption('pJiequId', this.form && this.form.pJiequId, this.form && this.form.pJiequName);
       } catch (e) {
         console.error('加载居民区/街区列表失败:', e);
       }
@@ -327,6 +351,7 @@ export default {
           ),
         }));
         this.setFormFieldOptions('pXiaoquId', mapped);
+        this.ensureFormSelectOption('pXiaoquId', this.form && this.form.pXiaoquId, this.form && this.form.pXiaoquName);
       } catch (e) {
         console.error('加载小区列表失败:', e);
       }
@@ -487,17 +512,51 @@ export default {
         .then(response => {
           // 将数据绑定到 form 对象
           this.form = { ...response.data };
+          this.normalizeRegionIdsToString();
+          // Pre-seed selected options so disabled selects show name immediately.
+          this.ensureFormSelectOption('pPianquId', this.form.pPianquId, this.form.pPianquName);
+          this.ensureFormSelectOption('pJiequId', this.form.pJiequId, this.form.pJiequName);
+          this.ensureFormSelectOption('pXiaoquId', this.form.pXiaoquId, this.form.pXiaoquName);
           // 打开对话框，设置为查看模式
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
           this.formDialogData.dialogTitle = '查看停车场信息';
+          // Load cascade options to display labels (still submit ids)
+          const { pPianquId, pJiequId } = this.form;
+          this.setFormFieldOptions('pJiequId', []);
+          this.setFormFieldOptions('pXiaoquId', []);
+          this.loadFormPianquOptions(100).then(() => {
+            if (pPianquId) {
+              this.loadFormJiequOptions(pPianquId).then(() => {
+                if (pJiequId) {
+                  this.loadFormXiaoquOptions(pJiequId);
+                }
+              });
+            }
+          });
         })
         .catch(() => {
           // 如果获取失败，使用表格行数据
           this.form = { ...row };
+          this.normalizeRegionIdsToString();
+          this.ensureFormSelectOption('pPianquId', this.form.pPianquId, this.form.pPianquName);
+          this.ensureFormSelectOption('pJiequId', this.form.pJiequId, this.form.pJiequName);
+          this.ensureFormSelectOption('pXiaoquId', this.form.pXiaoquId, this.form.pXiaoquName);
           this.formDialogData.dialogVisible = true;
           this.formDialogData.dialogMode = 'view';
           this.formDialogData.dialogTitle = '查看停车场信息';
+          const { pPianquId, pJiequId } = this.form;
+          this.setFormFieldOptions('pJiequId', []);
+          this.setFormFieldOptions('pXiaoquId', []);
+          this.loadFormPianquOptions(100).then(() => {
+            if (pPianquId) {
+              this.loadFormJiequOptions(pPianquId).then(() => {
+                if (pJiequId) {
+                  this.loadFormXiaoquOptions(pJiequId);
+                }
+              });
+            }
+          });
         });
     },
     /** 新增按钮操作 - 由 dataTable 内部控制，这里保留用于其他逻辑 */

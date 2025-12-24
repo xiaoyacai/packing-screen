@@ -89,11 +89,55 @@ Vue.config.productionTip = false;
 // 在应用启动前，若存在 SSO 预登录 Promise，则等待其完成（由 public/index.html 注入）
 (async function bootstrap() {
   try {
-    // Initialize Vuex flag for whether the incoming URL contained SSO token.
+    const readSsoLoginMode = () => {
+      try {
+        if (window && window.__SSO_LOGIN_MODE__) return true;
+      } catch (e) {}
+      try {
+        if (sessionStorage && sessionStorage.getItem("SSO_LOGIN_MODE") === "1")
+          return true;
+      } catch (e) {}
+      try {
+        if (localStorage && localStorage.getItem("SSO_BACK_TOKEN")) return true;
+      } catch (e) {}
+      return false;
+    };
+
+    // `ssoUrlHasToken` semantic: whether the entry URL had `token` (persisted for this tab session).
+    const hasSsoUrlToken = () => {
+      const now = !!(window && window.__SSO_URL_HAS_TOKEN__);
+      let persisted = false;
+      try {
+        persisted = sessionStorage.getItem("SSO_URL_HAS_TOKEN") === "1";
+      } catch (e) {}
+      return now || persisted;
+    };
+
     try {
-      store.dispatch(
-        "app/setSsoUrlHasToken",
-        !!(window && window.__SSO_URL_HAS_TOKEN__)
+      console.log("[SSO-DEBUG] main bootstrap: window.__SSO_URL_HAS_TOKEN__ =",
+        window && window.__SSO_URL_HAS_TOKEN__);
+      console.log("[SSO-DEBUG] main bootstrap: sessionStorage SSO_LOGIN_MODE =",
+        (function () { try { return sessionStorage.getItem("SSO_LOGIN_MODE"); } catch (e) { return "(unavailable)"; } })());
+      console.log("[SSO-DEBUG] main bootstrap: localStorage SSO_BACK_TOKEN exists =",
+        (function () { try { return !!localStorage.getItem("SSO_BACK_TOKEN"); } catch (e) { return "(unavailable)"; } })());
+      console.log("[SSO-DEBUG] main bootstrap: readSsoLoginMode() =",
+        readSsoLoginMode());
+      console.log("[SSO-DEBUG] main bootstrap: hasSsoUrlToken() => ssoUrlHasToken =",
+        hasSsoUrlToken());
+    } catch (e) {}
+
+    // Ensure sidebar is visible (do not auto-hide sidebar).
+    try {
+      store.dispatch('app/toggleSideBarHide', false);
+      console.log('[SSO-DEBUG] main bootstrap: force sidebar.hide = false');
+    } catch (e) {}
+
+    // Initialize Vuex flag: `true` means entry URL had token (so login/avatar bar should be hidden).
+    try {
+      store.dispatch("app/setSsoUrlHasToken", hasSsoUrlToken());
+      console.log(
+        "[SSO-DEBUG] main bootstrap: store.state.app.ssoUrlHasToken =",
+        store && store.state && store.state.app && store.state.app.ssoUrlHasToken
       );
     } catch (e) {}
     if (
@@ -104,6 +148,14 @@ Vue.config.productionTip = false;
       console.log("[SSO] main bootstrap: wait for pre-login");
       await window.__SSO_AWAIT__;
       console.log("[SSO] main bootstrap: pre-login done");
+      // In case SSO login mode was established during the pre-login flow (without hard redirect).
+      try {
+        store.dispatch("app/setSsoUrlHasToken", hasSsoUrlToken());
+        console.log(
+          "[SSO-DEBUG] main bootstrap: after await, store.state.app.ssoUrlHasToken =",
+          store && store.state && store.state.app && store.state.app.ssoUrlHasToken
+        );
+      } catch (e) {}
     }
   } catch (e) {
     console.warn("[SSO] main bootstrap: pre-login wait failed", e);

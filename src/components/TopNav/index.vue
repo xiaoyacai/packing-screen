@@ -98,11 +98,11 @@ export default {
         const tmpPath = path.substring(1, path.length)
         if (!this.$route.meta.link) {
           activePath = "/" + tmpPath.substring(0, tmpPath.indexOf("/"))
-          this.$store.dispatch('app/toggleSideBarHide', false)
+          // Keep sidebar visible (do not auto-hide sidebar).
         }
       } else if(!this.$route.children) {
         activePath = path
-        this.$store.dispatch('app/toggleSideBarHide', true)
+        // Keep sidebar visible (do not auto-hide sidebar).
       }
       this.activeRoutes(activePath)
       return activePath
@@ -139,11 +139,11 @@ export default {
         } else {
           this.$router.push({ path: key })
         }
-        this.$store.dispatch('app/toggleSideBarHide', true)
+        // Keep sidebar visible (do not auto-hide sidebar).
       } else {
         // 显示左侧联动菜单
         this.activeRoutes(key)
-        this.$store.dispatch('app/toggleSideBarHide', false)
+        // Keep sidebar visible (do not auto-hide sidebar).
       }
     },
     // 当前激活的路由
@@ -159,7 +159,7 @@ export default {
       if(routes.length > 0) {
         this.$store.commit("SET_SIDEBAR_ROUTERS", routes)
       } else {
-        this.$store.dispatch('app/toggleSideBarHide', true)
+        // Keep sidebar visible (do not auto-hide sidebar).
       }
     }
   },

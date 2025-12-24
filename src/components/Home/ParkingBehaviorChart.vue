@@ -90,14 +90,14 @@ export default {
                 const percent = params.percent + '%';
                 return name + '\n' + percent;
               },
-              fontSize: 12, // 略微放大饼图标签文字，兼顾笔记本可读性
-              lineHeight: 16,
+              fontSize: 14,
+              lineHeight: 18,
               align: 'left',
             },
             emphasis: {
               label: {
                 show: true,
-                fontSize: '14',
+                fontSize: 16,
                 fontWeight: 'bold',
               },
             },
@@ -172,12 +172,12 @@ export default {
       // 根据屏幕宽度动态缩小饼状图的半径（笔记本等中等屏幕下面积更小）
       let outerRadius = '72%';
       // 同时根据屏幕宽度调整饼图标签字体大小
-      let labelFontSize = 12;
+      let labelFontSize = 14;
       if (typeof window !== 'undefined' && window.innerWidth <= 1440) {
         outerRadius = '64%';
-        labelFontSize = 10;
+        labelFontSize = 12;
         if (window.innerWidth <= 1024) {
-          labelFontSize = 10;
+          labelFontSize = 12;
         }
       }
       const seriesData = stats.map(item => ({
@@ -239,11 +239,13 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow: visible; /* 允许外部标签显示 */
+  overflow: visible;
+  /* 允许外部标签显示 */
 }
 
 .chart-container {
-  width: 100%; /* 填满父容器 */
+  width: 100%;
+  /* 填满父容器 */
   height: 180px;
 }
 
@@ -316,19 +318,24 @@ export default {
   .parking-behavior-chart {
     height: 220px;
   }
+
   .chart-container {
     width: 100%;
   }
+
   .chart-content {
     height: 140px;
   }
+
   /* 笔记本尺寸下，缩小图例文字和颜色标签旁的文字 */
   .legend-label {
     font-size: 11px;
   }
+
   .legend-item {
     gap: 8px;
   }
+
   .chart-right {
     gap: 5px;
   }

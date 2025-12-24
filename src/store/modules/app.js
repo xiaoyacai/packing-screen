@@ -8,8 +8,8 @@ const state = {
   },
   device: 'desktop',
   size: Cookies.get('size') || 'medium',
-  // Whether the incoming URL (initial page load) contained an SSO `token` param.
-  ssoUrlHasToken: false
+  // Whether the top header should be shown (SSO token present => hide).
+  ssoUrlHasToken: true
 }
 
 const mutations = {
@@ -41,6 +41,17 @@ const mutations = {
     state.sidebar.hide = status
   },
   SET_SSO_URL_HAS_TOKEN: (state, status) => {
+    // Debug: track what value is being written and from where.
+    try {
+      console.log(
+        "[SSO-DEBUG] vuex(app): SET_SSO_URL_HAS_TOKEN",
+        "(showLoginBar)",
+        "prev =",
+        state.ssoUrlHasToken,
+        "next =",
+        !!status
+      )
+    } catch (e) {}
     state.ssoUrlHasToken = !!status
   }
 }
@@ -62,6 +73,9 @@ const actions = {
     commit('SET_SIDEBAR_HIDE', status)
   },
   setSsoUrlHasToken({ commit }, status) {
+    try {
+      console.log("[SSO-DEBUG] vuex(app): action setSsoUrlHasToken =", status)
+    } catch (e) {}
     commit('SET_SSO_URL_HAS_TOKEN', status)
   }
 }

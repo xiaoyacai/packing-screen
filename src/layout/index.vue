@@ -3,8 +3,8 @@
     <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
     <sidebar v-if="!sidebar.hide" class="sidebar-container" />
     <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
-      <div v-if="!ssoUrlHasToken" :class="{ 'fixed-header': fixedHeader }">
-        <navbar @setLayout="setLayout" />
+      <div ref="fixedHeader" :class="{ 'fixed-header': fixedHeader }">
+        <navbar :show-login-bar="!ssoUrlHasToken" @setLayout="setLayout" />
         <!-- <tags-view v-if="needTagsView" /> -->
       </div>
       <app-main />
@@ -29,6 +29,11 @@ export default {
     TagsView,
   },
   mixins: [ResizeMixin],
+  data() {
+    return {
+      __ssoDebugLastHeaderDomVisible: null,
+    };
+  },
   computed: {
     ...mapState({
       theme: state => state.settings.theme,
@@ -53,6 +58,45 @@ export default {
     variables() {
       return variables;
     },
+  },
+  watch: {
+    ssoUrlHasToken: {
+      immediate: true,
+      handler(val) {
+        try {
+          const route =
+            this.$route && (this.$route.fullPath || this.$route.path || '');
+          console.log(
+            '[SSO-DEBUG] layout: ssoUrlHasToken =',
+            val,
+            '=> showLoginBar =',
+            !val,
+            ', route =',
+            route
+          );
+          this.$nextTick(() => {
+            const domVisible = !!this.$refs.fixedHeader;
+            console.log(
+              '[SSO-DEBUG] layout: fixedHeader DOM exists =',
+              domVisible
+            );
+            this.__ssoDebugLastHeaderDomVisible = domVisible;
+          });
+        } catch (e) { }
+      },
+    },
+  },
+  updated() {
+    try {
+      const domVisible = !!this.$refs.fixedHeader;
+      if (domVisible !== this.__ssoDebugLastHeaderDomVisible) {
+        console.log(
+          '[SSO-DEBUG] layout(updated): fixedHeader DOM changed =>',
+          domVisible
+        );
+        this.__ssoDebugLastHeaderDomVisible = domVisible;
+      }
+    } catch (e) { }
   },
   methods: {
     handleClickOutside() {
@@ -117,4 +161,3 @@ export default {
   width: 100%;
 }
 </style>
-

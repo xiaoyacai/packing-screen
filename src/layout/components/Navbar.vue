@@ -29,7 +29,12 @@
         </el-tooltip>
       </template>
 
-      <el-dropdown class="avatar-container right-menu-item hover-effect" trigger="hover">
+      <el-dropdown
+        v-if="showLoginBar"
+        ref="avatarDropdown"
+        class="avatar-container right-menu-item hover-effect"
+        trigger="hover"
+      >
         <div class="avatar-wrapper">
           <img :src="avatar" class="user-avatar" />
           <span class="user-nickname">{{ nickName }}</span>
@@ -62,6 +67,13 @@ import RuoYiGit from '@/components/RuoYi/Git';
 import RuoYiDoc from '@/components/RuoYi/Doc';
 
 export default {
+  props: {
+    // `true` => show avatar/logout area; `false` => hide it (SSO entry via token)
+    showLoginBar: {
+      type: Boolean,
+      default: true,
+    },
+  },
   emits: ['setLayout'],
   components: {
     Breadcrumb,
@@ -83,6 +95,25 @@ export default {
     topNav: {
       get() {
         return this.$store.state.settings.topNav;
+      },
+    },
+  },
+  watch: {
+    showLoginBar: {
+      immediate: true,
+      handler(val) {
+        try {
+          const route =
+            this.$route && (this.$route.fullPath || this.$route.path || '');
+          console.log(
+            '[SSO-DEBUG] navbar: showLoginBar =',
+            val,
+            ', avatar DOM exists =',
+            !!this.$refs.avatarDropdown,
+            ', route =',
+            route
+          );
+        } catch (e) {}
       },
     },
   },

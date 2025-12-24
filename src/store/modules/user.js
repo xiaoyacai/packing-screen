@@ -42,7 +42,7 @@ const user = {
 
   actions: {
     // 登录
-    Login({ commit }, userInfo) {
+    Login({ commit, dispatch }, userInfo) {
       const username = userInfo.username.trim()
       const password = userInfo.password
       const code = userInfo.code
@@ -51,6 +51,12 @@ const user = {
         login(username, password, code, uuid).then(res => {
           setToken(res.token)
           commit('SET_TOKEN', res.token)
+          // Normal login: clear SSO login-mode markers so the header shows normally.
+          try { sessionStorage && sessionStorage.removeItem('SSO_LOGIN_MODE') } catch (e) {}
+          try { sessionStorage && sessionStorage.removeItem('SSO_URL_HAS_TOKEN') } catch (e) {}
+          try { localStorage && localStorage.removeItem('SSO_BACK_TOKEN') } catch (e) {}
+          // Normal login: show the top header.
+          try { dispatch('app/setSsoUrlHasToken', true) } catch (e) {}
           resolve()
         }).catch(error => {
           reject(error)
@@ -97,13 +103,17 @@ const user = {
     },
 
     // 退出系统
-    LogOut({ commit, state }) {
+    LogOut({ commit, state, dispatch }) {
       return new Promise((resolve, reject) => {
         logout(state.token).then(() => {
           commit('SET_TOKEN', '')
           commit('SET_ROLES', [])
           commit('SET_PERMISSIONS', [])
           removeToken()
+          try { sessionStorage && sessionStorage.removeItem('SSO_LOGIN_MODE') } catch (e) {}
+          try { sessionStorage && sessionStorage.removeItem('SSO_URL_HAS_TOKEN') } catch (e) {}
+          // After logout: show the top header on /index.
+          try { dispatch('app/setSsoUrlHasToken', true) } catch (e) {}
           resolve()
         }).catch(error => {
           reject(error)
@@ -112,10 +122,13 @@ const user = {
     },
 
     // 前端 登出
-    FedLogOut({ commit }) {
+    FedLogOut({ commit, dispatch }) {
       return new Promise(resolve => {
         commit('SET_TOKEN', '')
         removeToken()
+        try { sessionStorage && sessionStorage.removeItem('SSO_LOGIN_MODE') } catch (e) {}
+        try { sessionStorage && sessionStorage.removeItem('SSO_URL_HAS_TOKEN') } catch (e) {}
+        try { dispatch('app/setSsoUrlHasToken', true) } catch (e) {}
         resolve()
       })
     }

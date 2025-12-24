@@ -1,16 +1,9 @@
 <template>
   <div class="parking-data-table">
     <div style="margin-bottom: 10px;" v-if="buttons && buttons.length > 0">
-      <el-button
-        v-for="button in buttons"
-        :key="button.value"
-        :icon="button.icon"
-        :plain="button.plain"
-        :type="button.type || 'primary'"
-        @click="handleButtonClick(button)"
-        v-hasPermi="button.permission"
-        :disabled="button.disabled"
-      >{{ button.label }}</el-button>
+      <el-button v-for="button in buttons" :key="button.value" :icon="button.icon" :plain="button.plain"
+        :type="button.type || 'primary'" @click="handleButtonClick(button)" v-hasPermi="button.permission"
+        :disabled="button.disabled">{{ button.label }}</el-button>
     </div>
     <el-table v-loading="loading" :data="tableData" @selection-change="handleSelectionChange">
       <!-- 多选列 -->
@@ -18,93 +11,50 @@
       <!-- <el-table-column v-if="showSelection" type="selection" width="55" align="center" /> -->
 
       <!-- 动态列 -->
-      <el-table-column
-        v-for="(column, colIndex) in columns"
-        :key="(column.prop || column.label || 'col') + '_' + colIndex"
-        :label="column.label"
-        :prop="column.prop"
-        :align="column.align || 'center'"
-        :width="column.width"
-        :min-width="column.minWidth"
-        :fixed="column.fixed"
-        :formatter="column.formatter"
-      >
+      <el-table-column v-for="(column, colIndex) in columns"
+        :key="(column.prop || column.label || 'col') + '_' + colIndex" :label="column.label" :prop="column.prop"
+        :align="column.align || 'center'" :width="column.width" :min-width="column.minWidth" :fixed="column.fixed"
+        :formatter="column.formatter">
         <template slot-scope="scope">
           <!-- 允许父组件通过具名插槽自定义单元格：slot 名称为 column-<prop> -->
-          <slot
-            :name="'column-' + (column.prop || '')"
-            :row="scope.row"
-            :index="scope.$index"
-            :column="column"
-          >
+          <slot :name="'column-' + (column.prop || '')" :row="scope.row" :index="scope.$index" :column="column">
             {{
-            column.formatter
-            ? column.formatter(
-            scope.row,
-            column,
-            scope.row[column.prop],
-            scope.$index
-            )
-            : scope.row[column.prop]
+              column.formatter
+                ? column.formatter(
+                  scope.row,
+                  column,
+                  scope.row[column.prop],
+                  scope.$index
+                )
+                : scope.row[column.prop]
             }}
           </slot>
         </template>
       </el-table-column>
 
       <!-- 操作列 -->
-      <el-table-column
-        v-if="showOperations"
-        label="操作"
-        align="center"
-        class-name="small-padding fixed-width"
-        :width="operationWidth"
-      >
+      <el-table-column v-if="showOperations" label="操作" align="center" class-name="small-padding fixed-width"
+        :width="operationWidth">
         <template slot-scope="scope">
           <slot name="operations" :row="scope.row" :index="scope.$index"></slot>
-          <el-button
-            v-if="permission.edit !== true"
-            size="mini"
-            type="text"
-            @click="handleClick(scope.row, 'edit')"
-            v-hasPermi="[permission.edit]"
-          >修改</el-button>
-          <el-button
-            v-if="permission.edit !== true"
-            size="mini"
-            type="text"
-            @click="handleClick(scope.row, 'delete')"
-            v-hasPermi="[permission.delete]"
-            style="color: #f56c6c;"
-          >删除</el-button>
+          <el-button v-if="permission.edit !== true" size="mini" type="text" @click="handleClick(scope.row, 'edit')"
+            v-hasPermi="[permission.edit]">修改</el-button>
+          <el-button v-if="permission.edit !== true && permission.delete !== true" size="mini" type="text"
+            @click="handleClick(scope.row, 'delete')" v-hasPermi="[permission.delete]"
+            style="color: #f56c6c;">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
 
     <!-- 分页组件 -->
-    <pagination
-      v-if="showPagination && total > 0"
-      :total="total"
-      :page.sync="currentPage"
-      :limit.sync="pageSize"
-      @pagination="handlePagination"
-    />
+    <pagination v-if="showPagination && total > 0" :total="total" :page.sync="currentPage" :limit.sync="pageSize"
+      @pagination="handlePagination" />
     <!-- 添加或修改对话框 -->
-    <FormDialog
-      v-if="formFields && formFields.length > 0"
-      :title="formDialogData.dialogTitle || '表单'"
-      :visible.sync="formDialogData.dialogVisible"
-      :form-fields="formFields"
-      :value="dialogForm"
-      :rules="formRules"
-      :mode="formDialogData.dialogMode || 'edit'"
-      @save="handleDialogSave"
-      :options="options"
-      @cancel="handleDialogCancel"
-      @close="handleDialogCancel"
-      @input="handleFormInput"
-      @select-open="handleSelectOpen"
-      @field-change="handleFieldChange"
-    />
+    <FormDialog v-if="formFields && formFields.length > 0" :title="formDialogData.dialogTitle || '表单'"
+      :visible.sync="formDialogData.dialogVisible" :form-fields="formFields" :value="dialogForm" :rules="formRules"
+      :mode="formDialogData.dialogMode || 'edit'" @save="handleDialogSave" :options="options"
+      @cancel="handleDialogCancel" @close="handleDialogCancel" @input="handleFormInput" @select-open="handleSelectOpen"
+      @field-change="handleFieldChange" />
   </div>
 </template>
 
@@ -120,7 +70,7 @@ export default {
   props: {
     permission: {
       type: Object,
-      default: () => {},
+      default: () => { },
     },
     options: {
       type: Array,

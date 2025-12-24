@@ -1,15 +1,8 @@
 <template>
   <div class="app-container home">
     <div class="filter-bar-container">
-      <FilterBar
-        :filter-config="filterConfig"
-        v-model="queryParams"
-        :show-search="showSearch"
-        @query="handleQuery"
-        @reset="handleReset"
-        @dateRangeChange="handleDateRangeChange"
-        @select-open="handleFilterSelectOpen"
-      />
+      <FilterBar :filter-config="filterConfig" v-model="queryParams" :show-search="showSearch" @query="handleQuery"
+        @reset="handleReset" @dateRangeChange="handleDateRangeChange" @select-open="handleFilterSelectOpen" />
     </div>
     <div class="overview-cards-container">
       <OverviewCards :stats="topCardStats" />
@@ -22,22 +15,10 @@
     </div>
 
     <div class="table-container">
-      <AlarmTable
-        title="告警工单"
-        table-type="user"
-        :table-data="paginatedList"
-        :loading="loading"
-        :columns="columns"
-        :total="total"
-        :page-size="queryParams.pageSize"
-        :current-page-prop="queryParams.pageNum"
-        @pagination="handlePagination"
-        @selection-change="handleSelectionChange"
-        @status-change="handleStatusChange"
-        @update="handleUpdate"
-        @delete="handleDelete"
-        @command="handleCommand"
-      />
+      <AlarmTable title="告警工单" table-type="user" :table-data="paginatedList" :loading="loading" :columns="columns"
+        :total="total" :page-size="queryParams.pageSize" :current-page-prop="queryParams.pageNum"
+        @pagination="handlePagination" @selection-change="handleSelectionChange" @status-change="handleStatusChange"
+        @update="handleUpdate" @delete="handleDelete" @command="handleCommand" />
     </div>
   </div>
 </template>
@@ -483,8 +464,8 @@ export default {
           res?.total != null
             ? res.total
             : res?.data?.total != null
-            ? res.data.total
-            : mapped.length;
+              ? res.data.total
+              : mapped.length;
         this.allDataList = mapped;
         this.serverTotal = total != null ? Number(total) : null;
         this.serverPaging = true;
@@ -560,12 +541,12 @@ export default {
         const res = await getAppTopCards(params);
         const data = (res && res.data) ||
           res || {
-            parkingLotTotal: 0,
-            parkingSpaceTotal: 0,
-            senseDeviceTotal: 0,
-            workOrderTotal: 0,
-            workOrderDoneTotal: 0,
-          };
+          parkingLotTotal: 0,
+          parkingSpaceTotal: 0,
+          senseDeviceTotal: 0,
+          workOrderTotal: 0,
+          workOrderDoneTotal: 0,
+        };
         this.topCardStats = {
           parkingLotTotal: data.parkingLotTotal ?? 0,
           parkingSpaceTotal: data.parkingSpaceTotal ?? 0,
@@ -601,12 +582,12 @@ export default {
         const done = toNumber(data.done ?? data.completed) ?? 0;
         const providedInProgress = toNumber(
           data.inProgress ??
-            data.dealing ??
-            data.dealIng ??
-            data.processing ??
-            data.processingCount ??
-            data.processingNum ??
-            data.doing
+          data.dealing ??
+          data.dealIng ??
+          data.processing ??
+          data.processingCount ??
+          data.processingNum ??
+          data.doing
         );
         const rawTotal = toNumber(data.total);
         let inProgress = providedInProgress != null ? providedInProgress : null;
@@ -677,8 +658,8 @@ export default {
             item.id != null
               ? item.id
               : item.lotId != null
-              ? item.lotId
-              : item.pName || item.name || item.lotName || '',
+                ? item.lotId
+                : item.pName || item.name || item.lotName || '',
         }));
       } catch (error) {
         console.error('获取停车场列表失败:', error);
@@ -749,12 +730,14 @@ export default {
     border-left: 5px solid #eee;
     height: 100%;
   }
+
   hr {
     margin-top: 20px;
     margin-bottom: 20px;
     border: 0;
     border-top: 1px solid #eee;
   }
+
   .col-item {
     margin-bottom: 20px;
   }
@@ -764,7 +747,11 @@ export default {
     margin: 0;
   }
 
-  font-family: 'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: 'Open Sans',
+  'Helvetica Neue',
+  Helvetica,
+  Arial,
+  sans-serif;
   font-size: 14px;
   color: #1f2937;
   overflow-x: hidden;
@@ -812,4 +799,3 @@ export default {
   }
 }
 </style>
-

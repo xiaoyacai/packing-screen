@@ -241,3 +241,11 @@ export function listCars(params) {
     params,
   });
 }
+//修改小区
+export function updateCommunity(data) {
+  return request({
+    url: "/parking/parking_xiaoqu",
+    method: "put",
+    data,
+  });
+}

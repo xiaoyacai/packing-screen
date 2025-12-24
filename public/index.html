@@ -1,311 +1,404 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="renderer" content="webkit" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
-    />
-    <link rel="icon" href="<%= BASE_URL %>favicon.ico" />
-    <script>
-      // SSO 预登录（无论是否有 token 都会发起请求；全流程打印）
-      (function () {
-        try {
-          var href =
-            window.location && window.location.href ? window.location.href : "";
-          console.log("[SSO] bootstrap: incoming href =", href);
-          var url = new URL(href);
-          var token = url.searchParams.get("token");
-          if (!token) {
-            var m = href.match(/[?&#]token=([^&#]+)/);
-            token = m ? decodeURIComponent(m[1]) : "";
-          }
-          console.log("[SSO] bootstrap: extracted token =", token || "(empty)");
-          // Expose whether the incoming URL contained token for the Vue app (Vuex) to consume.
-          window.__SSO_URL_HAS_TOKEN__ = !!token;
-          window.__SSO_AWAIT__ = null;
-          var ssoUrl =
-            "/prod-api/sso/login" +
-            (token ? "?token=" + encodeURIComponent(token) : "");
-          console.log("[SSO] bootstrap: ready to fetch =", ssoUrl);
-          var t0 = (window.performance && performance.now()) || Date.now();
-          window.__SSO_AWAIT__ = fetch(ssoUrl, {
-            method: "GET",
-            credentials: "include",
-            headers: { "Content-Type": "application/json", "X-Debug-SSO": "1" },
-          })
-            .then(function (resp) {
-              var t1 = (window.performance && performance.now()) || Date.now();
-              console.log(
-                "[SSO] bootstrap: fetch responded, status =",
-                resp && resp.status,
-                ", cost(ms) =",
-                (t1 - t0).toFixed(1)
-              );
-              return resp.json().catch(function () {
-                console.warn(
-                  "[SSO] bootstrap: response not json, fallback empty"
-                );
-                return {};
-              });
-            })
-            .then(function (res) {
-              console.log("[SSO] bootstrap: response json =", res);
-              var backendToken =
-                (res && res.token) || (res && res.data && res.data.token) || "";
-              console.log(
-                "[SSO] bootstrap: parsed backend token =",
-                backendToken || "(empty)"
-              );
-              if (backendToken) {
-                // 尝试写入 Cookie（在 iframe 中可能因第三方 Cookie 策略被忽略）
-                document.cookie =
-                  "Admin-Token=" +
-                  encodeURIComponent(backendToken) +
-                  ";path=/;SameSite=Lax";
 
-                try {
-                  // 同时写入 localStorage，供 getToken 兜底读取
-                  localStorage.setItem("Admin-Token", backendToken);
-                  localStorage.setItem("SSO_BACK_TOKEN", backendToken);
-                } catch (e) {
-                  console.warn("[SSO] bootstrap: localStorage save failed", e);
-                }
-
-                // 清掉 URL 上的 token（可选）
-                try {
-                  url.searchParams.delete("token");
-                  var clean =
-                    url.pathname +
-                    (url.search ? "?" + url.searchParams.toString() : "") +
-                    url.hash;
-                  window.history.replaceState({}, document.title, clean);
-                  console.log("[SSO] bootstrap: url cleaned =", clean);
-                } catch (e) {
-                  console.warn("[SSO] bootstrap: clean url failed", e);
-                }
-
-                // 直接跳到首页
-                // 如果你的路由是 history 模式，用 '/index'；如果是 hash 模式，用 '/#/index'
-                window.location.replace("/index");
-
-                return { ok: true };
-              }
-              return { ok: false };
-            })
-            .catch(function (err) {
-              console.warn("[SSO] bootstrap: fetch error", err);
-              return { ok: false };
-            })
-            .finally(function () {
-              console.log("[SSO] bootstrap: pre-login finished");
-            });
-        } catch (e) {
-          console.warn("[SSO] bootstrap error", e);
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <meta name="renderer" content="webkit" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <link rel="icon" href="<%= BASE_URL %>favicon.ico" />
+  <script>
+    // SSO 预登录（无论是否有 token 都会发起请求；全流程打印）
+    (function () {
+      try {
+        console.log("[SSO-DEBUG] bootstrap: start");
+        var href =
+          window.location && window.location.href ? window.location.href : "";
+        console.log("[SSO] bootstrap: incoming href =", href);
+        var url = new URL(href);
+        var token = url.searchParams.get("token");
+        if (!token) {
+          var m = href.match(/[?&#]token=([^&#]+)/);
+          token = m ? decodeURIComponent(m[1]) : "";
         }
-      })();
-    </script>
+        console.log("[SSO] bootstrap: extracted token =", token || "(empty)");
+          console.log("[SSO-DEBUG] bootstrap: url token empty? =", !token);
+          // URL 是否携带 token（仅表示入口；不代表 SSO 已成功）
+          window.__SSO_URL_HAS_TOKEN__ = !!token;
+          console.log(
+            "[SSO-DEBUG] bootstrap: window.__SSO_URL_HAS_TOKEN__ =",
+            window.__SSO_URL_HAS_TOKEN__
+          );
+          // Persist whether we ever had `token` in the entry URL for this tab session.
+          // - If token exists: mark `SSO_URL_HAS_TOKEN=1`
+          // - If token does NOT exist and NOT redirected from SSO: clear the flag
+          try {
+            var fromSso = url.searchParams.get("from") === "sso";
+            if (token) {
+              sessionStorage.setItem("SSO_URL_HAS_TOKEN", "1");
+            } else if (!fromSso) {
+              sessionStorage.removeItem("SSO_URL_HAS_TOKEN");
+            }
+            console.log(
+              "[SSO-DEBUG] bootstrap: fromSso =",
+              fromSso,
+              ", session SSO_URL_HAS_TOKEN =",
+              sessionStorage.getItem("SSO_URL_HAS_TOKEN")
+            );
+          } catch (e) {
+            // ignore
+          }
+          // SSO 模式：一旦 SSO 成功获取到后端 token，会写入 localStorage/sessionStorage，用于重定向后仍保持“隐藏顶栏”
+          (function () {
+            try {
+              var ss = window.sessionStorage;
+            var ls = window.localStorage;
+            var hasSessionFlag = ss && ss.getItem("SSO_LOGIN_MODE") === "1";
+            var hasBackToken = ls && !!ls.getItem("SSO_BACK_TOKEN");
+            window.__SSO_LOGIN_MODE__ = !!(hasSessionFlag || hasBackToken);
+          } catch (e) {
+            window.__SSO_LOGIN_MODE__ = false;
+          }
+        })();
+        console.log(
+          "[SSO-DEBUG] bootstrap: session SSO_LOGIN_MODE =",
+          (function () {
+            try {
+              return sessionStorage.getItem("SSO_LOGIN_MODE");
+            } catch (e) {
+              return "(unavailable)";
+            }
+          })(),
+          ", localStorage SSO_BACK_TOKEN exists =",
+          (function () {
+            try {
+              return !!localStorage.getItem("SSO_BACK_TOKEN");
+            } catch (e) {
+              return "(unavailable)";
+            }
+          })(),
+          ", window.__SSO_LOGIN_MODE__ =",
+          window.__SSO_LOGIN_MODE__
+        );
+        window.__SSO_AWAIT__ = null;
+        var ssoUrl =
+          "/prod-api/sso/login" +
+          (token ? "?token=" + encodeURIComponent(token) : "");
+        console.log("[SSO] bootstrap: ready to fetch =", ssoUrl);
+        var t0 = (window.performance && performance.now()) || Date.now();
+        window.__SSO_AWAIT__ = fetch(ssoUrl, {
+          method: "GET",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", "X-Debug-SSO": "1" },
+        })
+          .then(function (resp) {
+            var t1 = (window.performance && performance.now()) || Date.now();
+            console.log(
+              "[SSO] bootstrap: fetch responded, status =",
+              resp && resp.status,
+              ", cost(ms) =",
+              (t1 - t0).toFixed(1)
+            );
+            return resp.json().catch(function () {
+              console.warn(
+                "[SSO] bootstrap: response not json, fallback empty"
+              );
+              return {};
+            });
+          })
+          .then(function (res) {
+            console.log("[SSO] bootstrap: response json =", res);
+            var backendToken =
+              (res && res.token) || (res && res.data && res.data.token) || "";
+            console.log(
+              "[SSO] bootstrap: parsed backend token =",
+              backendToken || "(empty)"
+            );
+            if (backendToken) {
+              // 尝试写入 Cookie（在 iframe 中可能因第三方 Cookie 策略被忽略）
+              document.cookie =
+                "Admin-Token=" +
+                encodeURIComponent(backendToken) +
+                ";path=/;SameSite=Lax";
 
-    <title><%= webpackConfig.name %></title>
-    <!--[if lt IE 11
+              try {
+                // 同时写入 localStorage，供 getToken 兜底读取
+                localStorage.setItem("Admin-Token", backendToken);
+                localStorage.setItem("SSO_BACK_TOKEN", backendToken);
+              } catch (e) {
+                console.warn("[SSO] bootstrap: localStorage save failed", e);
+              }
+              try {
+                // 标记本次会话为 SSO 登录模式（用于隐藏顶栏；会在退出/普通登录时清理）
+                sessionStorage.setItem("SSO_LOGIN_MODE", "1");
+                window.__SSO_LOGIN_MODE__ = true;
+              } catch (e) {
+                // ignore
+              }
+              console.log(
+                "[SSO-DEBUG] bootstrap: wrote session/local flags: SSO_LOGIN_MODE =",
+                (function () {
+                  try {
+                    return sessionStorage.getItem("SSO_LOGIN_MODE");
+                  } catch (e) {
+                    return "(unavailable)";
+                  }
+                })(),
+                ", localStorage SSO_BACK_TOKEN exists =",
+                (function () {
+                  try {
+                    return !!localStorage.getItem("SSO_BACK_TOKEN");
+                  } catch (e) {
+                    return "(unavailable)";
+                  }
+                })(),
+                ", window.__SSO_LOGIN_MODE__ =",
+                window.__SSO_LOGIN_MODE__
+              );
+
+              // 清掉 URL 上的 token（可选）
+              // try {
+              //   url.searchParams.delete("token");
+              //   var clean =
+              //     url.pathname +
+              //     (url.search ? "?" + url.searchParams.toString() : "") +
+              //     url.hash;
+              //   window.history.replaceState({}, document.title, clean);
+              //   console.log("[SSO] bootstrap: url cleaned =", clean);
+              // } catch (e) {
+              //   console.warn("[SSO] bootstrap: clean url failed", e);
+              // }
+
+              // 直接跳到首页
+              // 如果你的路由是 history 模式，用 '/index'；如果是 hash 模式，用 '/#/index'
+              console.log(
+                "[SSO-DEBUG] bootstrap: redirect to /index (SSO header should be hidden)"
+              );
+              // IMPORTANT: add cache-busting query to avoid loading a cached old index.html after redirect.
+              window.location.replace("/index?from=sso&ts=" + Date.now());
+
+              return { ok: true };
+            }
+            return { ok: false };
+          })
+          .catch(function (err) {
+            console.warn("[SSO] bootstrap: fetch error", err);
+            return { ok: false };
+          })
+          .finally(function () {
+            console.log("[SSO] bootstrap: pre-login finished");
+          });
+      } catch (e) {
+        console.warn("[SSO] bootstrap error", e);
+      }
+    })();
+  </script>
+
+  <title>
+    <%= webpackConfig.name %>
+  </title>
+  <!--[if lt IE 11
       ]><script>
         window.location.href = "/html/ie.html";
       </script><!
     [endif]-->
-    <style>
-      html,
-      body,
-      #app {
-        height: 100%;
-        margin: 0px;
-        padding: 0px;
-      }
-      .chromeframe {
-        margin: 0.2em 0;
-        background: #ccc;
-        color: #000;
-        padding: 0.2em 0;
+  <style>
+    html,
+    body,
+    #app {
+      height: 100%;
+      margin: 0px;
+      padding: 0px;
+    }
+
+    .chromeframe {
+      margin: 0.2em 0;
+      background: #ccc;
+      color: #000;
+      padding: 0.2em 0;
+    }
+
+    #loader-wrapper {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 999999;
+    }
+
+    #loader {
+      display: block;
+      position: relative;
+      left: 50%;
+      top: 50%;
+      width: 150px;
+      height: 150px;
+      margin: -75px 0 0 -75px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: #fff;
+      -webkit-animation: spin 2s linear infinite;
+      -ms-animation: spin 2s linear infinite;
+      -moz-animation: spin 2s linear infinite;
+      -o-animation: spin 2s linear infinite;
+      animation: spin 2s linear infinite;
+      z-index: 1001;
+    }
+
+    #loader:before {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      right: 5px;
+      bottom: 5px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: #fff;
+      -webkit-animation: spin 3s linear infinite;
+      -moz-animation: spin 3s linear infinite;
+      -o-animation: spin 3s linear infinite;
+      -ms-animation: spin 3s linear infinite;
+      animation: spin 3s linear infinite;
+    }
+
+    #loader:after {
+      content: "";
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      bottom: 15px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: #fff;
+      -moz-animation: spin 1.5s linear infinite;
+      -o-animation: spin 1.5s linear infinite;
+      -ms-animation: spin 1.5s linear infinite;
+      -webkit-animation: spin 1.5s linear infinite;
+      animation: spin 1.5s linear infinite;
+    }
+
+    @-webkit-keyframes spin {
+      0% {
+        -webkit-transform: rotate(0deg);
+        -ms-transform: rotate(0deg);
+        transform: rotate(0deg);
       }
 
-      #loader-wrapper {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 999999;
+      100% {
+        -webkit-transform: rotate(360deg);
+        -ms-transform: rotate(360deg);
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes spin {
+      0% {
+        -webkit-transform: rotate(0deg);
+        -ms-transform: rotate(0deg);
+        transform: rotate(0deg);
       }
 
-      #loader {
-        display: block;
-        position: relative;
-        left: 50%;
-        top: 50%;
-        width: 150px;
-        height: 150px;
-        margin: -75px 0 0 -75px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -webkit-animation: spin 2s linear infinite;
-        -ms-animation: spin 2s linear infinite;
-        -moz-animation: spin 2s linear infinite;
-        -o-animation: spin 2s linear infinite;
-        animation: spin 2s linear infinite;
-        z-index: 1001;
+      100% {
+        -webkit-transform: rotate(360deg);
+        -ms-transform: rotate(360deg);
+        transform: rotate(360deg);
       }
+    }
 
-      #loader:before {
-        content: "";
-        position: absolute;
-        top: 5px;
-        left: 5px;
-        right: 5px;
-        bottom: 5px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -webkit-animation: spin 3s linear infinite;
-        -moz-animation: spin 3s linear infinite;
-        -o-animation: spin 3s linear infinite;
-        -ms-animation: spin 3s linear infinite;
-        animation: spin 3s linear infinite;
-      }
+    #loader-wrapper .loader-section {
+      position: fixed;
+      top: 0;
+      width: 51%;
+      height: 100%;
+      background: #7171c6;
+      z-index: 1000;
+      -webkit-transform: translateX(0);
+      -ms-transform: translateX(0);
+      transform: translateX(0);
+    }
 
-      #loader:after {
-        content: "";
-        position: absolute;
-        top: 15px;
-        left: 15px;
-        right: 15px;
-        bottom: 15px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -moz-animation: spin 1.5s linear infinite;
-        -o-animation: spin 1.5s linear infinite;
-        -ms-animation: spin 1.5s linear infinite;
-        -webkit-animation: spin 1.5s linear infinite;
-        animation: spin 1.5s linear infinite;
-      }
+    #loader-wrapper .loader-section.section-left {
+      left: 0;
+    }
 
-      @-webkit-keyframes spin {
-        0% {
-          -webkit-transform: rotate(0deg);
-          -ms-transform: rotate(0deg);
-          transform: rotate(0deg);
-        }
-        100% {
-          -webkit-transform: rotate(360deg);
-          -ms-transform: rotate(360deg);
-          transform: rotate(360deg);
-        }
-      }
+    #loader-wrapper .loader-section.section-right {
+      right: 0;
+    }
 
-      @keyframes spin {
-        0% {
-          -webkit-transform: rotate(0deg);
-          -ms-transform: rotate(0deg);
-          transform: rotate(0deg);
-        }
-        100% {
-          -webkit-transform: rotate(360deg);
-          -ms-transform: rotate(360deg);
-          transform: rotate(360deg);
-        }
-      }
+    .loaded #loader-wrapper .loader-section.section-left {
+      -webkit-transform: translateX(-100%);
+      -ms-transform: translateX(-100%);
+      transform: translateX(-100%);
+      -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
+      transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
+    }
 
-      #loader-wrapper .loader-section {
-        position: fixed;
-        top: 0;
-        width: 51%;
-        height: 100%;
-        background: #7171c6;
-        z-index: 1000;
-        -webkit-transform: translateX(0);
-        -ms-transform: translateX(0);
-        transform: translateX(0);
-      }
+    .loaded #loader-wrapper .loader-section.section-right {
+      -webkit-transform: translateX(100%);
+      -ms-transform: translateX(100%);
+      transform: translateX(100%);
+      -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
+      transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
+    }
 
-      #loader-wrapper .loader-section.section-left {
-        left: 0;
-      }
+    .loaded #loader {
+      opacity: 0;
+      -webkit-transition: all 0.3s ease-out;
+      transition: all 0.3s ease-out;
+    }
 
-      #loader-wrapper .loader-section.section-right {
-        right: 0;
-      }
+    .loaded #loader-wrapper {
+      visibility: hidden;
+      -webkit-transform: translateY(-100%);
+      -ms-transform: translateY(-100%);
+      transform: translateY(-100%);
+      -webkit-transition: all 0.3s 1s ease-out;
+      transition: all 0.3s 1s ease-out;
+    }
 
-      .loaded #loader-wrapper .loader-section.section-left {
-        -webkit-transform: translateX(-100%);
-        -ms-transform: translateX(-100%);
-        transform: translateX(-100%);
-        -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-        transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-      }
+    .no-js #loader-wrapper {
+      display: none;
+    }
 
-      .loaded #loader-wrapper .loader-section.section-right {
-        -webkit-transform: translateX(100%);
-        -ms-transform: translateX(100%);
-        transform: translateX(100%);
-        -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-        transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-      }
+    .no-js h1 {
+      color: #222222;
+    }
 
-      .loaded #loader {
-        opacity: 0;
-        -webkit-transition: all 0.3s ease-out;
-        transition: all 0.3s ease-out;
-      }
+    #loader-wrapper .load_title {
+      font-family: "Open Sans";
+      color: #fff;
+      font-size: 19px;
+      width: 100%;
+      text-align: center;
+      z-index: 9999999999999;
+      position: absolute;
+      top: 60%;
+      opacity: 1;
+      line-height: 30px;
+    }
 
-      .loaded #loader-wrapper {
-        visibility: hidden;
-        -webkit-transform: translateY(-100%);
-        -ms-transform: translateY(-100%);
-        transform: translateY(-100%);
-        -webkit-transition: all 0.3s 1s ease-out;
-        transition: all 0.3s 1s ease-out;
-      }
+    #loader-wrapper .load_title span {
+      font-weight: normal;
+      font-style: italic;
+      font-size: 13px;
+      color: #fff;
+      opacity: 0.5;
+    }
+  </style>
+</head>
 
-      .no-js #loader-wrapper {
-        display: none;
-      }
-
-      .no-js h1 {
-        color: #222222;
-      }
-
-      #loader-wrapper .load_title {
-        font-family: "Open Sans";
-        color: #fff;
-        font-size: 19px;
-        width: 100%;
-        text-align: center;
-        z-index: 9999999999999;
-        position: absolute;
-        top: 60%;
-        opacity: 1;
-        line-height: 30px;
-      }
-
-      #loader-wrapper .load_title span {
-        font-weight: normal;
-        font-style: italic;
-        font-size: 13px;
-        color: #fff;
-        opacity: 0.5;
-      }
-    </style>
-  </head>
-  <body>
-    <div id="app">
-      <div id="loader-wrapper">
-        <div id="loader"></div>
-        <div class="loader-section section-left"></div>
-        <div class="loader-section section-right"></div>
-        <div class="load_title">正在加载系统资源，请耐心等待</div>
-      </div>
+<body>
+  <div id="app">
+    <div id="loader-wrapper">
+      <div id="loader"></div>
+      <div class="loader-section section-left"></div>
+      <div class="loader-section section-right"></div>
+      <div class="load_title">正在加载系统资源，请耐心等待</div>
     </div>
-  </body>
+  </div>
+</body>
+
 </html>
