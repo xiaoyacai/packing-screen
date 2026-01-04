@@ -210,7 +210,7 @@ export default {
 
         {
           label: '小区地址',
-          prop: 'areaData',
+          prop: 'address',
           type: 'input',
           placeholder: '  ',
           span: 12,
