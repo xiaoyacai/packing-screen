@@ -28,7 +28,7 @@
             :key="camera.mCode"
             class="video-grid-item"
           >
-            <div class="video-wrapper">
+            <div class="video-wrapper" @click="toggleFullscreen(index)">
               <video
                 :id="'video_' + index"
                 :ref="'video_' + index"
@@ -39,6 +39,7 @@
               ></video>
               <div class="video-label">
                 <span class="video-name">{{ camera.mName }}</span>
+                <i class="el-icon-full-screen fullscreen-icon"></i>
               </div>
             </div>
           </div>
@@ -212,8 +213,8 @@ export default {
         return null;
       }
     },
-    // 播放单个视频 - 完全模仿 HTML 的 playWithToken 方式
-    async playVideo(index, camera) {
+    // 播放单个视频 - 使用 accessKey 方式（无需获取 token）
+    playVideo(index, camera) {
       if (!this.playerScriptLoaded || !window.AZPlayerV2i) {
         console.error("播放器脚本未加载");
         return;
@@ -223,10 +224,12 @@ export default {
       const cameraId = camera.mCode;
 
       try {
-        // 先创建基本配置（模仿 HTML）
+        // 使用 accessKey 方式配置（参照文档）
         const cfg = {
           video: videoId,
           cameraId: cameraId,
+          accessKey: API_KEY,  // 使用 accessKey，无需获取一次性 token
+          url: VIDEO_SERVER,
           displayInfo: true,
           restartOnError: false,
           onmessage: (player, msg) => {
@@ -249,19 +252,10 @@ export default {
           },
         };
 
-        // 获取 token 后设置到 cfg（模仿 HTML 的 playWithToken）
-        const token = await this.getVideoToken(cameraId);
-        if (!token) {
-          console.error("获取token失败:", cameraId);
-          return;
-        }
-
-        cfg.token = token;
-        cfg.url = VIDEO_SERVER;
-
         // 创建播放器并播放
         const player = new window.AZPlayerV2i(cfg);
         player.play();
+        player.toggleMuted(true); // 静音
         this.players.push(player);
       } catch (error) {
         console.error("播放视频失败:", cameraId, error);
@@ -285,6 +279,31 @@ export default {
         }
       });
       this.players = [];
+    },
+    // 切换全屏播放
+    toggleFullscreen(index) {
+      const videoId = "video_" + index;
+      const videoEl = document.getElementById(videoId);
+      if (!videoEl) return;
+
+      // 判断当前是否已经全屏
+      if (document.fullscreenElement) {
+        // 退出全屏
+        document.exitFullscreen().catch((err) => {
+          console.error("退出全屏失败:", err);
+        });
+      } else {
+        // 进入全屏（兼容不同浏览器）
+        if (videoEl.requestFullscreen) {
+          videoEl.requestFullscreen();
+        } else if (videoEl.webkitRequestFullscreen) {
+          videoEl.webkitRequestFullscreen();
+        } else if (videoEl.msRequestFullscreen) {
+          videoEl.msRequestFullscreen();
+        } else if (videoEl.mozRequestFullScreen) {
+          videoEl.mozRequestFullScreen();
+        }
+      }
     },
   },
 };
@@ -311,6 +330,11 @@ export default {
   background: #000;
   border-radius: 4px;
   overflow: hidden;
+  cursor: pointer;
+}
+
+.video-wrapper:hover .fullscreen-icon {
+  opacity: 1;
 }
 
 .video-player {
@@ -328,11 +352,20 @@ export default {
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
   padding: 8px 12px;
   color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .video-name {
   font-size: 14px;
   font-weight: 500;
+}
+
+.fullscreen-icon {
+  font-size: 18px;
+  opacity: 0.6;
+  transition: opacity 0.3s;
 }
 
 .no-camera-tip {
