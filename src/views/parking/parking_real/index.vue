@@ -23,13 +23,18 @@
       <!-- 右侧：视频播放网格 -->
       <el-col :span="18">
         <div class="video-grid">
-          <div v-for="(camera, index) in cameraList" :key="camera.mCode" class="video-grid-item">
+          <div
+            v-for="(camera, index) in cameraList"
+            :key="camera.mCode"
+            class="video-grid-item"
+          >
             <div class="video-wrapper">
               <video
                 :id="'video_' + index"
                 :ref="'video_' + index"
-                autoplay
-                muted
+                width="100%"
+                height="280"
+                autoplay="autoplay"
                 class="video-player"
               ></video>
               <div class="video-label">
@@ -47,22 +52,22 @@
 </template>
 
 <script>
-import { listMonitor, getPianquList } from '@/api/parking/parking_lot';
+import { listMonitor, getPianquList } from "@/api/parking/parking_lot";
 
 // 视频服务器配置
-const VIDEO_SERVER = 'http://10.224.15.246';
-const API_KEY = '6qbbgt1q';
+const VIDEO_SERVER = "http://10.224.15.246:80";
+const API_KEY = "6qbbgt1q";
 
 export default {
-  name: 'parking_real',
+  name: "parking_real",
   data() {
     return {
       // 区域树
       regionTree: [],
       regionTreeProps: {
-        label: 'label',
-        children: 'children',
-        isLeaf: 'isLeaf',
+        label: "label",
+        children: "children",
+        isLeaf: "isLeaf",
       },
       // 当前选中的小区 id
       activeXiaoquId: null,
@@ -88,31 +93,36 @@ export default {
         this.playerScriptLoaded = true;
         return;
       }
-      const script = document.createElement('script');
-      script.src = '/azplayer/azplayer_v2i_20250725.min.js';
+      const script = document.createElement("script");
+      script.src = "/azplayer/azplayer_v2i_20250725.min.js";
       script.onload = () => {
         this.playerScriptLoaded = true;
-        console.log('AZPlayerV2i 脚本加载成功');
+        console.log("AZPlayerV2i 脚本加载成功");
       };
       script.onerror = () => {
-        console.error('AZPlayerV2i 脚本加载失败');
+        console.error("AZPlayerV2i 脚本加载失败");
       };
       document.head.appendChild(script);
     },
     // 加载根节点（片区列表）
     loadRegionRoot() {
       getPianquList(100)
-        .then(res => {
+        .then((res) => {
           const list = Array.isArray(res && res.data) ? res.data : [];
-          this.regionTree = list.map(item => ({
+          this.regionTree = list.map((item) => ({
             label: item.deptName,
-            value: item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName,
-            tier: 'pianqu',
+            value:
+              item.deptId != null
+                ? item.deptId
+                : item.id != null
+                ? item.id
+                : item.deptName,
+            tier: "pianqu",
             isLeaf: false,
           }));
         })
         .catch(() => {
-          this.$message.error('获取片区失败');
+          this.$message.error("获取片区失败");
         });
     },
     // 懒加载子节点（街区/小区）
@@ -122,19 +132,24 @@ export default {
       }
       const data = (node && node.data) || {};
       if (!data.value) return resolve([]);
-      const tier = data.tier || 'pianqu';
+      const tier = data.tier || "pianqu";
       getPianquList(data.value)
-        .then(res => {
+        .then((res) => {
           const list = Array.isArray(res && res.data) ? res.data : [];
-          const nextTier = tier === 'pianqu' ? 'jiequ' : tier === 'jiequ' ? 'xiaoqu' : 'leaf';
-          const children = list.map(item => {
+          const nextTier =
+            tier === "pianqu" ? "jiequ" : tier === "jiequ" ? "xiaoqu" : "leaf";
+          const children = list.map((item) => {
             const value =
-              item.deptId != null ? item.deptId : item.id != null ? item.id : item.deptName;
+              item.deptId != null
+                ? item.deptId
+                : item.id != null
+                ? item.id
+                : item.deptName;
             return {
               label: item.deptName,
               value,
               tier: nextTier,
-              isLeaf: nextTier === 'xiaoqu',
+              isLeaf: nextTier === "xiaoqu",
             };
           });
           resolve(children);
@@ -143,7 +158,7 @@ export default {
     },
     // 点击节点：当点击到小区时加载摄像头列表
     handleRegionNodeClick(data) {
-      if (data && data.tier === 'xiaoqu') {
+      if (data && data.tier === "xiaoqu") {
         this.activeXiaoquId = data.value;
         this.fetchCamerasByXiaoqu(this.activeXiaoquId);
       }
@@ -154,12 +169,16 @@ export default {
         // 先停止所有播放器
         this.stopAllPlayers();
 
-        const firstRes = await listMonitor({ pageNum: 1, pageSize: 1, xiaoquId });
+        const firstRes = await listMonitor({
+          pageNum: 1,
+          pageSize: 1,
+          xiaoquId,
+        });
         const total =
-          (firstRes && typeof firstRes.total === 'number' && firstRes.total) ||
+          (firstRes && typeof firstRes.total === "number" && firstRes.total) ||
           (firstRes &&
             firstRes.data &&
-            typeof firstRes.data.total === 'number' &&
+            typeof firstRes.data.total === "number" &&
             firstRes.data.total) ||
           (Array.isArray(firstRes && firstRes.rows) ? firstRes.rows.length : 0);
         const pageSize = total > 0 ? total : 1000;
@@ -173,7 +192,7 @@ export default {
           this.startAllPlayers();
         });
       } catch (e) {
-        this.$message.error('获取监控列表失败');
+        this.$message.error("获取监控列表失败");
       }
     },
     // 获取视频播放 token
@@ -181,67 +200,71 @@ export default {
       const getTokenUrl = `${VIDEO_SERVER}/webadmin/api/public/v1/streaming/token?unionCode=${cameraId}&accessKey=${API_KEY}`;
       try {
         const response = await fetch(getTokenUrl, {
-          method: 'GET',
+          method: "GET",
           headers: {
-            'content-type': 'application/json',
+            "content-type": "application/json",
           },
         });
         const result = await response.json();
         return result.token;
       } catch (error) {
-        console.error('获取视频token失败:', error);
+        console.error("获取视频token失败:", error);
         return null;
       }
     },
-    // 播放单个视频
+    // 播放单个视频 - 完全模仿 HTML 的 playWithToken 方式
     async playVideo(index, camera) {
       if (!this.playerScriptLoaded || !window.AZPlayerV2i) {
-        console.error('播放器脚本未加载');
+        console.error("播放器脚本未加载");
         return;
       }
 
-      const videoId = 'video_' + index;
+      const videoId = "video_" + index;
       const cameraId = camera.mCode;
 
       try {
-        const token = await this.getVideoToken(cameraId);
-        if (!token) {
-          console.error('获取token失败:', cameraId);
-          return;
-        }
-
+        // 先创建基本配置（模仿 HTML）
         const cfg = {
           video: videoId,
           cameraId: cameraId,
-          token: token,
-          url: VIDEO_SERVER,
           displayInfo: true,
           restartOnError: false,
           onmessage: (player, msg) => {
-            console.log('播放器消息:', cameraId, msg);
+            console.log("播放器消息:", cameraId, msg);
           },
           onerror: (player, code, desc) => {
-            console.error('播放器错误:', cameraId, code, desc);
+            console.error("播放器错误:", cameraId, code, desc);
           },
           onstate: (player, state) => {
             const stateMap = {
-              0: 'CONNECTED',
-              1: 'DISCONNECTED',
-              2: 'PLAYING',
-              3: 'PAUSED',
-              4: 'STOPPED',
-              5: 'FINISHED',
-              6: 'BUFFER_FULL'
+              0: "CONNECTED",
+              1: "DISCONNECTED",
+              2: "PLAYING",
+              3: "PAUSED",
+              4: "STOPPED",
+              5: "FINISHED",
+              6: "BUFFER_FULL",
             };
-            console.log('播放器状态:', cameraId, stateMap[state] || state);
-          }
+            console.log("播放器状态:", cameraId, stateMap[state] || state);
+          },
         };
 
+        // 获取 token 后设置到 cfg（模仿 HTML 的 playWithToken）
+        const token = await this.getVideoToken(cameraId);
+        if (!token) {
+          console.error("获取token失败:", cameraId);
+          return;
+        }
+
+        cfg.token = token;
+        cfg.url = VIDEO_SERVER;
+
+        // 创建播放器并播放
         const player = new window.AZPlayerV2i(cfg);
         player.play();
         this.players.push(player);
       } catch (error) {
-        console.error('播放视频失败:', cameraId, error);
+        console.error("播放视频失败:", cameraId, error);
       }
     },
     // 开始播放所有视频
@@ -252,13 +275,13 @@ export default {
     },
     // 停止所有播放器
     stopAllPlayers() {
-      this.players.forEach(player => {
+      this.players.forEach((player) => {
         try {
-          if (player && typeof player.stop === 'function') {
+          if (player && typeof player.stop === "function") {
             player.stop();
           }
         } catch (e) {
-          console.error('停止播放器失败:', e);
+          console.error("停止播放器失败:", e);
         }
       });
       this.players = [];
