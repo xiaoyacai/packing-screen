@@ -20,36 +20,39 @@
         </el-card>
       </el-col>
 
-      <!-- 右侧：瀑布流/宫格预览 -->
+      <!-- 右侧：视频播放网格 -->
       <el-col :span="18">
-        <div class="grid">
-          <div v-for="card in feedCards" :key="card.id" class="grid-item">
-            <el-card shadow="hover" class="feed-card">
-              <div class="feed-card__wrap" @click="openPreview(card)">
-                <img class="feed-card__img" :src="card.imgUrl" :alt="card.title" />
-                <div class="feed-card__note">
-                  <div class="feed-card__note-title">{{ card.id }}</div>
-                  <div class="feed-card__note-text">{{ card.title }}</div>
-                </div>
+        <div class="video-grid">
+          <div v-for="(camera, index) in cameraList" :key="camera.mCode" class="video-grid-item">
+            <div class="video-wrapper">
+              <video
+                :id="'video_' + index"
+                :ref="'video_' + index"
+                autoplay
+                muted
+                class="video-player"
+              ></video>
+              <div class="video-label">
+                <span class="video-name">{{ camera.mName }}</span>
               </div>
-            </el-card>
+            </div>
           </div>
+        </div>
+        <div v-if="cameraList.length === 0" class="no-camera-tip">
+          <el-empty description="请从左侧选择小区查看监控"></el-empty>
         </div>
       </el-col>
     </el-row>
-
-    <!-- 大图预览 -->
-    <el-dialog :visible.sync="preview.visible" :title="preview.title" width="70%">
-      <img v-if="preview.src" :src="preview.src" class="preview-image" />
-      <span slot="footer" class="dialog-footer">
-        <el-button @click="preview.visible = false">关 闭</el-button>
-      </span>
-    </el-dialog>
   </div>
 </template>
 
 <script>
 import { listMonitor, getPianquList } from '@/api/parking/parking_lot';
+
+// 视频服务器配置
+const VIDEO_SERVER = 'http://10.224.15.246';
+const API_KEY = '6qbbgt1q';
+
 export default {
   name: 'parking_real',
   data() {
@@ -63,32 +66,41 @@ export default {
       },
       // 当前选中的小区 id
       activeXiaoquId: null,
-      // 摄像头与卡片
+      // 摄像头列表
       cameraList: [],
-      activeCameraId: null,
-      // 全量卡片数据，按 cameraId 归属
-      allCards: [],
-      preview: {
-        visible: false,
-        src: '',
-        title: '',
-      },
+      // 播放器实例数组
+      players: [],
+      // 播放器脚本是否加载完成
+      playerScriptLoaded: false,
     };
   },
   created() {
     this.loadRegionRoot();
+    this.loadPlayerScript();
   },
-  computed: {
-    // 右侧卡片：根据选中的摄像头过滤
-    feedCards() {
-      if (!this.activeCameraId) return this.allCards;
-      return this.allCards.filter(card => card.cameraId === this.activeCameraId);
-    },
+  beforeDestroy() {
+    this.stopAllPlayers();
   },
   methods: {
+    // 动态加载播放器脚本
+    loadPlayerScript() {
+      if (window.AZPlayerV2i) {
+        this.playerScriptLoaded = true;
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = '/azplayer/azplayer_v2i_20250725.min.js';
+      script.onload = () => {
+        this.playerScriptLoaded = true;
+        console.log('AZPlayerV2i 脚本加载成功');
+      };
+      script.onerror = () => {
+        console.error('AZPlayerV2i 脚本加载失败');
+      };
+      document.head.appendChild(script);
+    },
     // 加载根节点（片区列表）
     loadRegionRoot() {
-      // 这里按既有约定，根传 100；如需改动，可外部传入
       getPianquList(100)
         .then(res => {
           const list = Array.isArray(res && res.data) ? res.data : [];
@@ -99,13 +111,12 @@ export default {
             isLeaf: false,
           }));
         })
-        .catch(() => { 
+        .catch(() => {
           this.$message.error('获取片区失败');
         });
     },
     // 懒加载子节点（街区/小区）
     loadRegionChildren(node, resolve) {
-      // 根节点的 children 已在 loadRegionRoot 里直接设置，禁止在根节点触发懒加载
       if (!node || node.level === 0) {
         return resolve([]);
       }
@@ -115,7 +126,6 @@ export default {
       getPianquList(data.value)
         .then(res => {
           const list = Array.isArray(res && res.data) ? res.data : [];
-          // 下一层级：pianqu -> jiequ -> xiaoqu
           const nextTier = tier === 'pianqu' ? 'jiequ' : tier === 'jiequ' ? 'xiaoqu' : 'leaf';
           const children = list.map(item => {
             const value =
@@ -138,9 +148,12 @@ export default {
         this.fetchCamerasByXiaoqu(this.activeXiaoquId);
       }
     },
-    // 按小区加载摄像头列表（pageSize 等于接口返回 total）
+    // 按小区加载摄像头列表
     async fetchCamerasByXiaoqu(xiaoquId) {
       try {
+        // 先停止所有播放器
+        this.stopAllPlayers();
+
         const firstRes = await listMonitor({ pageNum: 1, pageSize: 1, xiaoquId });
         const total =
           (firstRes && typeof firstRes.total === 'number' && firstRes.total) ||
@@ -152,35 +165,103 @@ export default {
         const pageSize = total > 0 ? total : 1000;
         const res = await listMonitor({ pageNum: 1, pageSize, xiaoquId });
         const rows = Array.isArray(res && res.rows) ? res.rows : [];
-        this.cameraList = rows.map(item => ({
-          id: item.id,
-          name: item.mName || item.mCode || `监控-${item.id}`,
-          desc: item.lotName || item.pianquName || '',
-          raw: item,
-        }));
-        this.allCards = rows.map(item => ({
-          id: item.id,
-          title: `${item.mName || item.mCode || '监控'}（${item.lotName || ''}）`,
-          imgUrl: `https://picsum.photos/seed/monitor_${item.id}/900/520`,
-          cameraId: item.id,
-        }));
-        if (!this.activeCameraId && this.cameraList.length > 0) {
-          this.activeCameraId = this.cameraList[0].id;
-        }
+
+        this.cameraList = rows;
+
+        // 等待 DOM 更新后开始播放
+        this.$nextTick(() => {
+          this.startAllPlayers();
+        });
       } catch (e) {
         this.$message.error('获取监控列表失败');
       }
     },
-    handleCameraClick(camera) {
-      // 设置当前选中摄像头，右侧依据计算属性进行切换
-      this.activeCameraId = camera && camera.id ? camera.id : null;
+    // 获取视频播放 token
+    async getVideoToken(cameraId) {
+      const getTokenUrl = `${VIDEO_SERVER}/webadmin/api/public/v1/streaming/token?unionCode=${cameraId}&accessKey=${API_KEY}`;
+      try {
+        const response = await fetch(getTokenUrl, {
+          method: 'GET',
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+        const result = await response.json();
+        return result.token;
+      } catch (error) {
+        console.error('获取视频token失败:', error);
+        return null;
+      }
     },
-    openPreview(card) {
-      this.preview = {
-        visible: true,
-        src: card.imgUrl,
-        title: card.title,
-      };
+    // 播放单个视频
+    async playVideo(index, camera) {
+      if (!this.playerScriptLoaded || !window.AZPlayerV2i) {
+        console.error('播放器脚本未加载');
+        return;
+      }
+
+      const videoId = 'video_' + index;
+      const cameraId = camera.mCode;
+
+      try {
+        const token = await this.getVideoToken(cameraId);
+        if (!token) {
+          console.error('获取token失败:', cameraId);
+          return;
+        }
+
+        const cfg = {
+          video: videoId,
+          cameraId: cameraId,
+          token: token,
+          url: VIDEO_SERVER,
+          displayInfo: true,
+          restartOnError: false,
+          onmessage: (player, msg) => {
+            console.log('播放器消息:', cameraId, msg);
+          },
+          onerror: (player, code, desc) => {
+            console.error('播放器错误:', cameraId, code, desc);
+          },
+          onstate: (player, state) => {
+            const stateMap = {
+              0: 'CONNECTED',
+              1: 'DISCONNECTED',
+              2: 'PLAYING',
+              3: 'PAUSED',
+              4: 'STOPPED',
+              5: 'FINISHED',
+              6: 'BUFFER_FULL'
+            };
+            console.log('播放器状态:', cameraId, stateMap[state] || state);
+          }
+        };
+
+        const player = new window.AZPlayerV2i(cfg);
+        player.play();
+        this.players.push(player);
+      } catch (error) {
+        console.error('播放视频失败:', cameraId, error);
+      }
+    },
+    // 开始播放所有视频
+    startAllPlayers() {
+      this.cameraList.forEach((camera, index) => {
+        this.playVideo(index, camera);
+      });
+    },
+    // 停止所有播放器
+    stopAllPlayers() {
+      this.players.forEach(player => {
+        try {
+          if (player && typeof player.stop === 'function') {
+            player.stop();
+          }
+        } catch (e) {
+          console.error('停止播放器失败:', e);
+        }
+      });
+      this.players = [];
     },
   },
 };
@@ -190,102 +271,69 @@ export default {
 .parking-real .full-height {
   height: calc(100vh - 120px);
 }
-.parking-real .mb10 {
-  margin-bottom: 10px;
-}
-.camera-scroll {
-  height: calc(100vh - 180px);
-  padding-right: 6px;
-}
-.camera-note {
-  display: flex;
-  align-items: flex-start;
-  background: #fffae6;
-  border: 1px solid #f5e6a7;
-  border-radius: 4px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition: box-shadow 0.2s ease;
-}
-.camera-note:hover {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-}
-.camera-note.is-active {
-  border-color: #1b5bae;
-  box-shadow: 0 0 0 2px rgba(27, 91, 174, 0.15);
-}
-.camera-note__index {
-  font-weight: 600;
-  color: #c59d00;
-  margin-right: 10px;
-  min-width: 18px;
-}
-.camera-note__title {
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-.camera-note__desc {
-  font-size: 12px;
-  color: #888;
+
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 20px;
-}
-.grid-item {
+.video-grid-item {
   width: 100%;
 }
-.feed-card {
+
+.video-wrapper {
   position: relative;
+  width: 100%;
+  background: #000;
+  border-radius: 4px;
   overflow: hidden;
 }
-.feed-card__wrap {
-  position: relative;
+
+.video-player {
   width: 100%;
-  padding-top: 60%;
-  cursor: pointer;
-}
-.feed-card__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.feed-card__note {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: #fffae6;
-  border: 1px solid #f5e6a7;
-  padding: 8px 10px;
-  border-radius: 4px;
-  max-width: 70%;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-}
-.feed-card__note-title {
-  font-weight: 700;
-  color: #c59d00;
-  margin-bottom: 4px;
-}
-.feed-card__note-text {
-  font-size: 12px;
-  color: #333;
-}
-.preview-image {
-  width: 100%;
-  display: block;
-  border-radius: 4px;
+  height: 280px;
+  object-fit: contain;
+  background: #000;
 }
 
-@media (max-width: 1200px) {
-  .grid {
+.video-label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  padding: 8px 12px;
+  color: #fff;
+}
+
+.video-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.no-camera-tip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px;
+}
+
+@media (max-width: 1400px) {
+  .video-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .video-player {
+    height: 240px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .video-grid {
     grid-template-columns: 1fr;
+  }
+  .video-player {
+    height: 300px;
   }
 }
 </style>
