@@ -2,7 +2,7 @@
   <div class="app-container parking-real">
     <el-row :gutter="20">
       <!-- 左侧：树形区域选择（片区 / 街区 / 小区） -->
-      <el-col :span="6" class="sidebar">
+      <el-col :span="4" class="sidebar">
         <el-card shadow="never" class="full-height">
           <div slot="header" class="card-header">
             <span>区域选择</span>
@@ -20,32 +20,44 @@
         </el-card>
       </el-col>
 
-      <!-- 右侧：视频播放网格 -->
-      <el-col :span="18">
-        <div class="video-grid">
-          <div
-            v-for="(camera, index) in cameraList"
-            :key="camera.mCode"
-            class="video-grid-item"
-          >
-            <div class="video-wrapper" @click="toggleFullscreen(index)">
-              <video
-                :id="'video_' + index"
-                :ref="'video_' + index"
-                width="100%"
-                height="280"
-                autoplay="autoplay"
-                class="video-player"
-              ></video>
-              <div class="video-label">
-                <span class="video-name">{{ camera.mName }}</span>
-                <i class="el-icon-full-screen fullscreen-icon"></i>
+      <!-- 右侧：视频播放网格（可滚动） -->
+      <el-col :span="20">
+        <div class="video-scroll-container" ref="scrollContainer">
+          <div class="video-grid">
+            <div
+              v-for="(camera, index) in cameraList"
+              :key="camera.mCode"
+              :ref="'item_' + index"
+              :data-index="index"
+              class="video-grid-item"
+            >
+              <div class="video-wrapper" @click="toggleFullscreen(index)">
+                <video
+                  :id="'video_' + index"
+                  :ref="'video_' + index"
+                  width="100%"
+                  height="280"
+                  autoplay="autoplay"
+                  class="video-player"
+                ></video>
+                <div class="video-label">
+                  <span class="video-name">{{ camera.mName }}</span>
+                  <i class="el-icon-full-screen fullscreen-icon"></i>
+                </div>
+                <!-- 未播放时显示加载提示 -->
+                <div
+                  v-if="!playingIndexes.has(index)"
+                  class="video-placeholder"
+                >
+                  <i class="el-icon-video-camera"></i>
+                  <span>正在加载</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div v-if="cameraList.length === 0" class="no-camera-tip">
-          <el-empty description="请从左侧选择小区查看监控"></el-empty>
+          <div v-if="cameraList.length === 0" class="no-camera-tip">
+            <el-empty description="请从左侧选择小区查看监控"></el-empty>
+          </div>
         </div>
       </el-col>
     </el-row>
@@ -74,20 +86,118 @@ export default {
       activeXiaoquId: null,
       // 摄像头列表
       cameraList: [],
-      // 播放器实例数组
-      players: [],
+      // 播放器实例 Map: index -> player
+      playerMap: new Map(),
+      // 正在播放的索引集合
+      playingIndexes: new Set(),
       // 播放器脚本是否加载完成
       playerScriptLoaded: false,
+      // Intersection Observer 实例
+      observer: null,
     };
   },
   created() {
     this.loadRegionRoot();
     this.loadPlayerScript();
   },
+  mounted() {
+    this.setupIntersectionObserver();
+  },
   beforeDestroy() {
     this.stopAllPlayers();
+    if (this.observer) {
+      this.observer.disconnect();
+    }
   },
   methods: {
+    // 设置 Intersection Observer 监听视频元素进入/离开视口
+    setupIntersectionObserver() {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const index = Number(entry.target.dataset.index);
+            if (Number.isNaN(index)) return;
+
+            if (entry.isIntersecting) {
+              this.startVideo(index);
+            } else {
+              this.stopVideo(index);
+            }
+          });
+        },
+        {
+          root: this.$refs.scrollContainer,
+          rootMargin: "0px",
+          threshold: 0.2, // 推荐 20%，防止抖动
+        }
+      );
+    },
+
+    // 观察所有视频元素
+    observeVideoElements() {
+      if (!this.observer) return;
+
+      this.observer.disconnect();
+
+      this.$nextTick(() => {
+        this.cameraList.forEach((_, index) => {
+          const el = this.$refs["item_" + index]?.[0];
+          if (el) {
+            this.observer.observe(el);
+          }
+        });
+      });
+    },
+
+    // 视频离开视口
+    handleVideoLeaveViewport(index) {
+      this.stopVideo(index);
+    },
+    // 开始播放单个视频
+    startVideo(index) {
+      if (this.playerMap.has(index)) return;
+      if (!this.playerScriptLoaded || !window.AZPlayerV2i) return;
+
+      const camera = this.cameraList[index];
+      if (!camera) return;
+
+      const videoId = "video_" + index;
+
+      const player = new window.AZPlayerV2i({
+        video: videoId,
+        cameraId: camera.mCode,
+        accessKey: API_KEY,
+        url: VIDEO_SERVER,
+        displayInfo: true,
+        restartOnError: false,
+      });
+
+      player.play();
+      player.toggleMuted(true);
+
+      this.playerMap.set(index, player);
+      this.playingIndexes.add(index);
+    },
+    // 停止播放单个视频
+    stopVideo(index) {
+      const player = this.playerMap.get(index);
+      if (player) {
+        try {
+          if (typeof player.stop === "function") player.stop();
+          if (typeof player.close === "function") player.close();
+          if (typeof player.destroy === "function") player.destroy();
+        } catch (e) {
+          console.error("停止播放器失败:", e);
+        }
+        this.playerMap.delete(index);
+      }
+      const newSet = new Set(this.playingIndexes);
+      newSet.delete(index);
+      this.playingIndexes = newSet;
+      console.log(
+        `停止播放视频 ${index}，当前播放数: ${this.playingIndexes.size}`
+      );
+    },
     // 动态加载播放器脚本
     loadPlayerScript() {
       if (window.AZPlayerV2i) {
@@ -167,8 +277,11 @@ export default {
     // 按小区加载摄像头列表
     async fetchCamerasByXiaoqu(xiaoquId) {
       try {
-        // 先停止所有播放器
+        // 先停止所有播放器并断开观察
         this.stopAllPlayers();
+
+        // 等待播放器实例完全释放
+        await new Promise((resolve) => setTimeout(resolve, 500));
 
         const firstRes = await listMonitor({
           pageNum: 1,
@@ -188,97 +301,34 @@ export default {
 
         this.cameraList = rows;
 
-        // 等待 DOM 更新后开始播放
+        // 等待 DOM 更新后开始观察
         this.$nextTick(() => {
-          this.startAllPlayers();
+          this.observeVideoElements();
         });
       } catch (e) {
         this.$message.error("获取监控列表失败");
       }
     },
-    // 获取视频播放 token
-    async getVideoToken(cameraId) {
-      const getTokenUrl = `${VIDEO_SERVER}/webadmin/api/public/v1/streaming/token?unionCode=${cameraId}&accessKey=${API_KEY}`;
-      try {
-        const response = await fetch(getTokenUrl, {
-          method: "GET",
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-        const result = await response.json();
-        return result.token;
-      } catch (error) {
-        console.error("获取视频token失败:", error);
-        return null;
-      }
-    },
-    // 播放单个视频 - 使用 accessKey 方式（无需获取 token）
-    playVideo(index, camera) {
-      if (!this.playerScriptLoaded || !window.AZPlayerV2i) {
-        console.error("播放器脚本未加载");
-        return;
-      }
-
-      const videoId = "video_" + index;
-      const cameraId = camera.mCode;
-
-      try {
-        // 使用 accessKey 方式配置（参照文档）
-        const cfg = {
-          video: videoId,
-          cameraId: cameraId,
-          accessKey: API_KEY,  // 使用 accessKey，无需获取一次性 token
-          url: VIDEO_SERVER,
-          displayInfo: true,
-          restartOnError: false,
-          onmessage: (player, msg) => {
-            console.log("播放器消息:", cameraId, msg);
-          },
-          onerror: (player, code, desc) => {
-            console.error("播放器错误:", cameraId, code, desc);
-          },
-          onstate: (player, state) => {
-            const stateMap = {
-              0: "CONNECTED",
-              1: "DISCONNECTED",
-              2: "PLAYING",
-              3: "PAUSED",
-              4: "STOPPED",
-              5: "FINISHED",
-              6: "BUFFER_FULL",
-            };
-            console.log("播放器状态:", cameraId, stateMap[state] || state);
-          },
-        };
-
-        // 创建播放器并播放
-        const player = new window.AZPlayerV2i(cfg);
-        player.play();
-        player.toggleMuted(true); // 静音
-        this.players.push(player);
-      } catch (error) {
-        console.error("播放视频失败:", cameraId, error);
-      }
-    },
-    // 开始播放所有视频
-    startAllPlayers() {
-      this.cameraList.forEach((camera, index) => {
-        this.playVideo(index, camera);
-      });
-    },
     // 停止所有播放器
     stopAllPlayers() {
-      this.players.forEach((player) => {
+      // 断开所有观察
+      if (this.observer) {
+        this.observer.disconnect();
+      }
+      // 停止所有播放器
+      this.playerMap.forEach((player, index) => {
         try {
-          if (player && typeof player.stop === "function") {
-            player.stop();
+          if (player) {
+            if (typeof player.stop === "function") player.stop();
+            if (typeof player.close === "function") player.close();
+            if (typeof player.destroy === "function") player.destroy();
           }
         } catch (e) {
           console.error("停止播放器失败:", e);
         }
       });
-      this.players = [];
+      this.playerMap.clear();
+      this.playingIndexes = new Set();
     },
     // 切换全屏播放
     toggleFullscreen(index) {
@@ -286,14 +336,11 @@ export default {
       const videoEl = document.getElementById(videoId);
       if (!videoEl) return;
 
-      // 判断当前是否已经全屏
       if (document.fullscreenElement) {
-        // 退出全屏
         document.exitFullscreen().catch((err) => {
           console.error("退出全屏失败:", err);
         });
       } else {
-        // 进入全屏（兼容不同浏览器）
         if (videoEl.requestFullscreen) {
           videoEl.requestFullscreen();
         } else if (videoEl.webkitRequestFullscreen) {
@@ -314,9 +361,15 @@ export default {
   height: calc(100vh - 120px);
 }
 
+.video-scroll-container {
+  height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 
@@ -339,7 +392,7 @@ export default {
 
 .video-player {
   width: 100%;
-  height: 280px;
+  height: 220px;
   object-fit: contain;
   background: #000;
 }
@@ -355,17 +408,42 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  z-index: 2;
 }
 
 .video-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .fullscreen-icon {
-  font-size: 18px;
+  font-size: 16px;
   opacity: 0.6;
   transition: opacity 0.3s;
+}
+
+.video-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #999;
+  z-index: 1;
+}
+
+.video-placeholder i {
+  font-size: 40px;
+  margin-bottom: 10px;
+}
+
+.video-placeholder span {
+  font-size: 12px;
 }
 
 .no-camera-tip {
@@ -375,12 +453,12 @@ export default {
   height: 400px;
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1600px) {
   .video-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .video-player {
-    height: 240px;
+    height: 260px;
   }
 }
 
@@ -393,4 +471,3 @@ export default {
   }
 }
 </style>
-
